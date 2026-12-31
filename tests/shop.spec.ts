@@ -99,17 +99,19 @@ test("a sold-out piece cannot be added, pictures enlarge, and recent looks appea
   await expect(page.getByRole("region", { name: "Goes well with" }).locator(".card")).toHaveCount(4);
 });
 
-test("the old website, visitors and customers cannot see, sell or change what they should not", async ({ request }) => {
-  const db = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, rpc = (name: string, data: object, token = key) => request.post(`${db}/rest/v1/rpc/${name}`, { headers: { apikey: key, authorization: `Bearer ${token}` }, data });
-  const old = await (await rpc("search_products", { f: {} })).json(); expect(old.items.map((i: { slug: string }) => i.slug).sort()).toEqual(["test-cuff", "test-watch"]);
-  const rows = await (await request.get(`${db}/rest/v1/products?select=slug,is_sample`, { headers: { apikey: key } })).json(); expect(rows.filter((r: { is_sample: boolean }) => r.is_sample)).toEqual([]);
-  const product = { name: "Hacked", price_paise: 100, images: [{ src: "/x" }], stock: 1, was: 0, variants: [] };
-  expect((await rpc("save_product", { p_id: null, p: product })).ok()).toBe(false);
-  const { access_token } = await (await request.post(`${db}/auth/v1/token?grant_type=password`, { headers: { apikey: key }, data: { email: "shopper@demo.test", password: "demo-password-1" } })).json();
-  const id = (await (await rpc("shop_catalogue", {})).json())[0].id;
-  for (const p_id of [null, id]) expect((await rpc("save_product", { p_id, p: product }, access_token)).status()).toBe(403);
-  // A sample cannot be bought even by a request made by hand.
-  const service = process.env.SUPABASE_SERVICE_ROLE_KEY!, priced = await (await rpc("price_cart", { p: { items: [{ product_id: id, quantity: 1 }] } }, service)).json(); expect(priced).toMatchObject({ count: 0, total_paise: 0 }); expect(priced.problems).toHaveLength(1);
+test("visitors and customers cannot see, buy or change what they should not", async ({ request }) => {
+  const db = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, as = (token: string) => ({ apikey: key, authorization: `Bearer ${token}` }), rpc = (name: string, data: object, token = key) => request.post(`${db}/rest/v1/rpc/${name}`, { headers: as(token), data });
+  const { access_token: shopper } = await (await request.post(`${db}/auth/v1/token?grant_type=password`, { headers: { apikey: key }, data: { email: "shopper@demo.test", password: "demo-password-1" } })).json();
+  const all = await (await rpc("shop_catalogue", {})).json(), sample = all.find((p: { sample: boolean }) => p.sample).id;
+  expect(all.map((p: { slug: string }) => p.slug)).not.toContain("test-older");
+  // Private tables give nothing, and nothing can be written, whoever asks.
+  for (const token of [key, shopper]) {
+    for (const t of ["products", "store_orders", "store_order_items", "promo_codes", "refunds", "payment_transactions", "shipments", "store_inventory_logs", "rate_limits", "store_admins"]) { const r = await request.get(`${db}/rest/v1/${t}?select=*`, { headers: as(token) }); expect(r.ok() ? await r.json() : [], t).toEqual([]); }
+    for (const [t, change] of [["products", { price_paise: 100 }], ["store_settings", { value: {} }], ["promo_codes", { is_active: true }], ["store_orders", { payment_status: "paid" }]] as const) { const r = await request.patch(`${db}/rest/v1/${t}?${t === "store_settings" ? "key=neq.x" : "id=not.is.null"}`, { headers: { ...as(token), prefer: "return=representation" }, data: change }); expect(r.ok() ? await r.json() : [], t).toEqual([]); }
+    for (const [name, args] of [["place_order", { p: {} }], ["price_cart", { p: { items: [] } }], ["confirm_paid_order_and_decrement_stock", { p_order_id: sample, p_payment_id: "x" }], ["claim_refund", { p_id: sample }], ["settle_refund", { p_id: sample, p_ok: true, p_ref: "x" }], ["release_unpaid_order", { p_order: sample }], ["move_stock", { p_product: sample, p_variant: null, p_delta: 5, p_reason: "x", p_event: "x" }], ["adjust_stock", { p_product: sample, p_variant: null, p_delta: 5, p_reason: "x" }],
+      ["save_product", { p_id: sample, p: { name: "Hacked", price_paise: 100, images: [{ src: "/x" }], stock: 1, was: 0, variants: [] } }], ["cancel_order_item", { p_item: sample, p_reason: "x" }]] as const) expect((await rpc(name, args, token)).ok(), name).toBe(false);
+    expect((await request.post(`${db}/rest/v1/store_admins`, { headers: as(token), data: { user_id: sample } })).ok()).toBe(false);
+  }
 });
 
 test("a made-to-order request opens WhatsApp", async ({ page }) => {

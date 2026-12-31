@@ -27,7 +27,6 @@ export GOTRUE_DB_DRIVER=postgres DATABASE_URL="postgres://supabase_auth_admin:lo
  GOTRUE_RATE_LIMIT_ANONYMOUS_USERS=1000 GOTRUE_DB_MIGRATIONS_PATH="$S/auth/migrations"
 (cd "$S/auth" && ./auth migrate >/tmp/kc-auth-migrate.log 2>&1) || { tail -5 /tmp/kc-auth-migrate.log; exit 1; }
 $P -d kurinji -f "$ROOT/scripts/local-stack/auth-helpers.sql"
-$P -d kurinji -f "$ROOT/supabase/setup/catalogue.sql"
 for m in "$ROOT"/supabase/migrations/*.sql; do $P -d kurinji -f "$m" >/dev/null || { echo "FAILED: $m"; exit 1; }; done
 (cd "$S/auth"; nohup ./auth serve >/tmp/kc-auth.log 2>&1 & echo $! >"$S/auth.pid")
 PGRST_DB_URI="postgres://authenticator:local@127.0.0.1:54322/kurinji" PGRST_DB_SCHEMAS=public,storage PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$JWT_SECRET PGRST_SERVER_PORT=3001 PGRST_LOG_LEVEL=error \

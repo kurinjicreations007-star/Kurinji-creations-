@@ -24,11 +24,11 @@ npm test         # starts a local copy of the database from nothing, builds agai
 | Bag, saved and recently seen, kept in the browser | `src/lib/store.ts` |
 | Reading products | `src/lib/pieces.ts`, from the database function `shop_catalogue()` |
 | Saving products | `src/app/admin`, through the database function `save_product()` |
-| Database | `supabase/setup/catalogue.sql`, then `supabase/migrations` in order |
+| Database | `supabase/migrations`, in order, on an empty Supabase project |
 
-The whole catalogue is loaded at once and searched in the page, which is quick for some hundreds of products. Past about a thousand, move the search into the database (`search_products()` is already there).
+The whole catalogue is loaded at once and searched in the page, which is quick for some hundreds of products. Past about a thousand, move the search into the database.
 
-An earlier website uses the same database. Sample pieces are stored switched off, with `is_sample`, so that site and its checkout cannot show or sell them. The older `shop_pieces` table is no longer read; it is kept as a copy.
+The database is in Ireland, so `vercel.json` runs the server side of the site in Dublin, next to it. Sample pieces are stored switched off, with `is_sample`: they are shown but cannot be sold.
 
 ## Manage products
 
