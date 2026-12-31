@@ -128,8 +128,8 @@ main:focus { outline: none; }
 
 .types ul { display: grid; column-gap: 3rem; }
 .types li { border-bottom: 1px solid var(--line); }
-.types a { display: flex; align-items: center; gap: 1.2rem; padding-block: .8rem; font: 400 clamp(1.3rem, 1rem + 1.4vw, 1.9rem)/1.2 var(--display); text-decoration: none; }
-.types a:hover span:last-child { text-decoration: underline; text-decoration-color: var(--lapis); text-decoration-thickness: 1px; }
+.types li a { display: flex; align-items: center; gap: 1.2rem; padding-block: .8rem; font: 400 clamp(1.3rem, 1rem + 1.4vw, 1.9rem)/1.2 var(--display); text-decoration: none; }
+.types li a:hover span:last-child { text-decoration: underline; text-decoration-color: var(--lapis); text-decoration-thickness: 1px; }
 .type-pic { position: relative; flex: none; width: 4.6rem; aspect-ratio: 1; overflow: hidden; border-radius: 50%; }
 @media (min-width: 48rem) { .types ul { grid-template-columns: 1fr 1fr; } }
 
