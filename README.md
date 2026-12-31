@@ -12,7 +12,7 @@ npm run dev                      # http://localhost:3000
 npm run build && npm test        # browser tests of ordering, layout and accessibility
 ```
 
-To put it online, import the repository in Vercel and set `NEXT_PUBLIC_SITE_URL` to the site's address.
+To put it online, import the repository in Vercel; it publishes from `main`. Set `NEXT_PUBLIC_SITE_URL` only if link previews should use a different address.
 
 ## Add your own pieces
 
