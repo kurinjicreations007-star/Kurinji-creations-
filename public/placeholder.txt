@@ -1,1 +1,0 @@
-Static public assets can be added here.
