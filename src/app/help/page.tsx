@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
-import { whatsappLink } from "@/data/shop";
+import { rupees, whatsappLink } from "@/data/shop";
+import { getSelling } from "@/lib/selling";
 export const metadata: Metadata = { title: "Ordering, sizes and care", description: "How to order from Kurinji Creations, find your ring or bangle size, and look after your jewellery." };
 
 const rings = [8, 10, 12, 14, 16, 18, 20], bangles = [["2.2", "54.0"], ["2.4", "57.2"], ["2.6", "60.3"], ["2.8", "63.5"]];
-export default function Help() {
+export default async function Help() {
+  const s = await getSelling();
   return (
     <div className="wrap page prose">
       <h1>Ordering, sizes and care</h1>
       <section id="ordering"><h2>Ordering and payment</h2>
-        <p>Add pieces to your bag and enter your address. The site writes an order message and opens WhatsApp, where you press send. We reply to confirm the pieces, the delivery charge and how to pay. Nothing is charged on this site.</p></section>
+        {s.orders ? <><p>Add pieces to your bag, enter your address and see the full price before you order. {s.online ? `Pay online by UPI, card or net banking through Razorpay${s.cod ? ", or in cash when the parcel arrives" : ""}.` : "Pay in cash when the parcel arrives."} {s.online && "Card and UPI details go only to Razorpay, never to us."}</p>
+          <p>Keep the link to your order page. It shows when your order is packed and sent.</p></>
+          : <p>Add pieces to your bag and enter your address. The site writes an order message and opens WhatsApp, where you press send. We reply to confirm the pieces, the delivery charge and how to pay. Nothing is charged on this site.</p>}</section>
       <section id="returns"><h2>Delivery and returns</h2>
-        <p>Delivery time and cost depend on your PIN code and the piece, so we tell you both before you pay. Ask us about returns and exchanges in the same chat, before you pay.</p></section>
+        <p>{s.orders ? `${s.delivery ? `Delivery is ${rupees(s.delivery)}${s.freeAbove !== null ? `, and free from ${rupees(s.freeAbove)}` : ""}.` : "Delivery is free."} ${s.pins ? "Enter your PIN code on any piece to see when it arrives." : "Ask us how long delivery takes to your PIN code."}` : "Delivery time and cost depend on your PIN code and the piece, so we tell you both before you pay."} Ask us about returns and exchanges before you order.</p></section>
       <section id="sizes"><h2>Find your size</h2>
         <p>For a ring, wrap a strip of paper around your finger, mark where it meets, and measure the length. For a bangle, measure across the inside of one that fits. If you fall between two sizes, take the larger one.</p>
         <div className="tables">

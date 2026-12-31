@@ -30,7 +30,7 @@ export function Settings({ keys }: { keys: Keys }) {
     });
   };
   const addPin = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); const form = e.currentTarget, f = new FormData(form), prefix = String(f.get("prefix")).trim(), min = Number(f.get("min")), max = Number(f.get("max"));
+    e.preventDefault(); const form = e.currentTarget, f = new FormData(form), prefix = String(f.get("prefix")).trim(), min = Number(f.get("least")), max = Number(f.get("most"));
     void run(async () => {
       if (!/^[1-9]\d{0,5}$/.test(prefix)) throw { code: "P0001", message: "Enter a PIN code, or its first digits." };
       if (!(Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max >= min && max <= 90)) throw { code: "P0001", message: "Enter the fewest and the most days delivery takes." };
@@ -59,7 +59,7 @@ export function Settings({ keys }: { keys: Keys }) {
         <p className="lead">{pins.length ? "Customers outside this list cannot order. The longest match counts, so 600 can differ from 6." : "The list is empty, so you deliver everywhere in India and no dates are shown. Once you add one, only the PIN codes in the list can order."}</p>
         {pins.length > 0 && <ul className="adm-rows">{pins.map((p) => <li key={p.prefix}><span><strong>{p.prefix}{p.prefix.length < 6 && "…"}</strong> {p.is_active ? `${p.min_days} to ${p.max_days} days${p.cod ? ", cash on delivery" : ""}${p.express ? ", express" : ""}` : "no delivery"}</span><button type="button" className="textbtn" aria-label={`Remove PIN ${p.prefix}`} onClick={() => run(async () => { await must(db.from("serviceable_pincodes").delete().eq("prefix", p.prefix).select("prefix")); return `PIN codes starting ${p.prefix} are removed.`; })}>Remove</button></li>)}</ul>}
         <form className="stack" onSubmit={addPin} noValidate>
-          <div className="fields">{field("prefix", "PIN code or its first digits", "", "600 covers all of Chennai. 6 covers Tamil Nadu, Kerala and Puducherry.")}<span />{field("min", "Fewest days", "")}{field("max", "Most days", "")}</div>
+          <div className="fields">{field("prefix", "PIN code or its first digits", "", "600 covers all of Chennai. 6 covers Tamil Nadu and Kerala.")}<span />{field("least", "Fewest days", "")}{field("most", "Most days", "")}</div>
           <div className="adm-ticks"><label className="adm-check"><input type="checkbox" name="deliver" defaultChecked />We deliver here</label><label className="adm-check"><input type="checkbox" name="cod" defaultChecked />Cash on delivery</label><label className="adm-check"><input type="checkbox" name="express" />Express</label></div>
           <div><button className="btn btn-line">Add PIN codes</button></div>
         </form>

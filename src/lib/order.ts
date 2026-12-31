@@ -33,8 +33,8 @@ export function orderMessage(ref: string, lines: OrderLine[], d: Delivery) {
 /** What a bag costs, worked out by the database. All amounts are in paise. */
 export type Quote = {
   problems: { product_id?: string; variant_id?: string | null; code: string; message: string }[]; count: number;
-  subtotal_paise: number; discount_paise: number; coupon: string | null; coupon_error: string | null; shipping_paise: number; cod_fee_paise: number; gift_wrap_paise: number; total_paise: number;
-  cod_available: boolean; express_available: boolean; express_paise: number | null; standard_paise: number; free_above_paise: number | null; gift_wrap_price_paise: number | null; cod_fee_setting_paise: number | null;
+  subtotal_paise: number; discount_paise: number; coupon: string | null; coupon_error: string | null; shipping_paise: number; cod_fee_paise: number; total_paise: number;
+  cod_available: boolean; express_available: boolean; express_paise: number | null; standard_paise: number; free_above_paise: number | null; cod_fee_setting_paise: number | null;
   delivery: PinAnswer;
 };
 export type PinAnswer = { valid: boolean; serviceable?: boolean; known?: boolean; cod?: boolean; min_date?: string; max_date?: string };

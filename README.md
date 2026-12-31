@@ -1,6 +1,6 @@
 # Kurinji Creations
 
-The shop website for Kurinji Creations. Customers find pieces, fill in their address, and the site writes the order as a WhatsApp message for them to send. Products are managed at `/admin` and stored in Supabase.
+The shop website for Kurinji Creations. Customers find pieces, and pay online or on delivery; until that is set up, the site writes the order as a WhatsApp message for them to send. Products and orders are managed at `/admin` and stored in Supabase.
 
 ## Run it
 
@@ -24,11 +24,21 @@ npm test         # starts a local copy of the database from nothing, builds agai
 | Bag, saved and recently seen, kept in the browser | `src/lib/store.ts` |
 | Reading products | `src/lib/pieces.ts`, from the database function `shop_catalogue()` |
 | Saving products | `src/app/admin`, through the database function `save_product()` |
-| Database | `supabase/setup/catalogue.sql`, then `supabase/migrations` in order |
+| Prices, orders, stock and refunds | database functions `price_cart()`, `place_order()` and those after them |
+| Taking payments | `src/app/api`, `src/lib/razorpay.ts` |
+| Database | `supabase/migrations`, in order, on an empty Supabase project |
 
-The whole catalogue is loaded at once and searched in the page, which is quick for some hundreds of products. Past about a thousand, move the search into the database (`search_products()` is already there).
+The whole catalogue is loaded at once and searched in the page, which is quick for some hundreds of products. Past about a thousand, move the search into the database.
 
-An earlier website uses the same database. Sample pieces are stored switched off, with `is_sample`, so that site and its checkout cannot show or sell them. The older `shop_pieces` table is no longer read; it is kept as a copy.
+The database is in Ireland, so `vercel.json` runs the server side of the site in Dublin, next to it. Sample pieces are stored switched off, with `is_sample`: they are shown but cannot be sold.
+
+## Take orders on the site
+
+1. In Vercel, add the secret variables listed in `.env.example`, then redeploy.
+2. In Razorpay, add a webhook to `https://your-site/api/pay/webhook` for `payment.captured`, `order.paid` and `payment.failed`, with the same secret as `RAZORPAY_WEBHOOK_SECRET`.
+3. At `/admin`, set the delivery charge, PIN codes and cash on delivery.
+
+The server works out every price again from the database, so nothing a browser sends can change one. Stock is held for 30 minutes while a customer pays, then given back.
 
 ## Manage products
 

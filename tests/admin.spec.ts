@@ -26,7 +26,7 @@ test("a new price shows in the shop straight away", async ({ page }) => {
 });
 
 test("sold out and hidden pieces cannot be ordered", async ({ page }) => {
-  await page.goto("/piece/petal-anklet"); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByText("Added to bag.")).toBeVisible();
+  await page.goto("/piece/petal-anklet"); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible();
   await signIn(page); await row(page, "Petal anklet").getByLabel("Stock of Petal anklet").fill("0"); await row(page, "Petal anklet").getByRole("button", { name: "Save", exact: true }).click(); await expect(status(page)).toHaveText("Petal anklet is sold out.");
   await page.goto("/piece/petal-anklet"); await expect(page.getByRole("button", { name: "Add to bag" })).toHaveCount(0);
   await page.goto("/bag"); await expect(page.getByText("A piece in your bag can no longer be ordered")).toBeVisible();

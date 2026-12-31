@@ -117,7 +117,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
           <div className="field"><label htmlFor="coupon">Coupon code</label>
             {coupon ? <p className="sum-row"><span>{coupon}</span><button type="button" className="textbtn" aria-label={`Remove coupon ${coupon}`} onClick={() => setCoupon("")}>Remove</button></p>
               : <div className="with-btn"><input id="coupon" value={code} maxLength={40} autoComplete="off" autoCapitalize="characters" onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (code.trim()) setCoupon(code.trim().toUpperCase()); } }} /><button type="button" className="btn btn-line" onClick={() => { if (code.trim()) { setCoupon(code.trim().toUpperCase()); setCode(""); } }}>Apply</button></div>}
-            {coupon && quote?.coupon_error && <p className="error" role="alert">{quote.coupon_error === "Sign in to use this code." ? "Enter your mobile number above to use this code." : quote.coupon_error}</p>}
+            {coupon && quote?.coupon_error && <p className="error" role="alert">{quote.coupon_error}</p>}
           </div>
           <div className="bill" aria-busy={!fresh} aria-live="polite">{quote && <>
             <p className="sum-row"><span>Pieces</span><span>{money(quote.subtotal_paise)}</span></p>

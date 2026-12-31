@@ -6,6 +6,7 @@ import { Strand } from "@/components/strand";
 import { Price } from "@/components/price";
 import { occasions, typesOf, type Piece } from "@/data/shop";
 import { getPieces } from "@/lib/pieces";
+import { getSelling } from "@/lib/selling";
 
 const metal = (d: string) => <><path className="m1" d={d} /><path className="m2" d={d} /><path className="m3" d={d} /></>;
 
@@ -17,7 +18,7 @@ const Row = ({ id, title, list, all }: { id: string; title: string; list: Piece[
 );
 
 export default async function Home() {
-  const pieces = await getPieces();
+  const [pieces, selling] = await Promise.all([getPieces(), getSelling()]);
   const [first, ...rest] = pieces, month = Date.now() - 45 * 864e5;
   const fresh = rest.filter((p) => !p.sample && Date.parse(p.created) > month).sort((a, b) => b.created.localeCompare(a.created)), best = pieces.filter((p) => p.sold > 0).sort((a, b) => b.sold - a.sold);
   const suits = occasions.filter((o) => pieces.some((p) => p.occasions.includes(o)));
@@ -75,8 +76,13 @@ export default async function Home() {
           <h2 id="how-h">How ordering works</h2>
           <ol className="steps">
             <li><h3>Fill your bag</h3><p>Choose your pieces and sizes, then add your delivery address.</p></li>
-            <li><h3>Send it on WhatsApp</h3><p>We write the order message for you. You press send.</p></li>
-            <li><h3>We confirm with you</h3><p>We reply with the delivery charge and how to pay. Nothing is charged on this site.</p></li>
+            {selling.orders ? <>
+              <li><h3>Choose how to pay</h3><p>{selling.online ? `Pay by UPI, card or net banking${selling.cod ? ", or in cash when it arrives" : ""}.` : "Pay in cash when the parcel arrives."} You see the full price, with delivery, before you order.</p></li>
+              <li><h3>Follow your order</h3><p>Your order page shows when it is packed and sent, with the tracking number.</p></li>
+            </> : <>
+              <li><h3>Send it on WhatsApp</h3><p>We write the order message for you. You press send.</p></li>
+              <li><h3>We confirm with you</h3><p>We reply with the delivery charge and how to pay. Nothing is charged on this site.</p></li>
+            </>}
           </ol>
         </div>
         <div className="made">

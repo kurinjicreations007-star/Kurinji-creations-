@@ -40,9 +40,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
         <aside className="sum" aria-label="Your order">
           <ul>{items.map((i) => <li key={i.id} className="sum-row"><span>{i.quantity} × {i.name}{i.variant_title && `, ${i.variant_title}`}{i.status === "cancelled" && o.status !== "cancelled" && <span className="muted"> Cancelled</span>}</span><span>{money(i.unit_price_paise * i.quantity)}</span></li>)}</ul>
           {o.discount_paise > 0 && <p className="sum-row"><span>Discount{o.coupon_code && ` (${o.coupon_code})`}</span><span>−{money(o.discount_paise)}</span></p>}
-          {o.loyalty_discount_paise > 0 && <p className="sum-row"><span>Reward points</span><span>−{money(o.loyalty_discount_paise)}</span></p>}
           <p className="sum-row"><span>Delivery</span><span>{o.shipping_paise ? money(o.shipping_paise) : "Free"}</span></p>
-          {o.gift_wrap_paise > 0 && <p className="sum-row"><span>Gift wrap</span><span>{money(o.gift_wrap_paise)}</span></p>}
           {o.cod_fee_paise > 0 && <p className="sum-row"><span>Cash on delivery</span><span>{money(o.cod_fee_paise)}</span></p>}
           {o.status !== "cancelled" && <p className="sum-row sum-total"><span>{paid ? "Paid" : o.payment_method === "cod" ? "Pay on delivery" : "To pay"}</span><strong>{money(o.total_paise)}</strong></p>}
         </aside>

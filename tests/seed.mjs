@@ -23,8 +23,15 @@ await ok(db.from("product_images").insert([0, 1].map((sort_order) => ({ product_
 const cuff = await add({ slug: "test-cuff", name: "Test cuff", category_id: cats.bracelets, price_paise: 150000, compare_at_price_paise: 200000, size_label: "Cuff size", material: "Brass" }, "twin-strand-bangle",
   [{ colour: "Red", size: "S", stock_quantity: 2 }, { colour: "Red", size: "M", stock_quantity: 6, price_paise: 170000 }, { colour: "Green", size: "S", stock_quantity: 0 }, { colour: "Green", size: "M", stock_quantity: 5, price_paise: 180000 }]);
 await add({ slug: "test-watch", name: "Test watch", category_id: cats.watches, price_paise: 499900, audience: "men", stock_quantity: 0 }, "blue-line-band");
+// For ordering: enough of one, and a last one that two people want.
+await add({ slug: "test-chain", name: "Test chain", category_id: cats.chains, price_paise: 90000, stock_quantity: 40, position: 60 }, "infinity-bracelet");
+await add({ slug: "test-last", name: "Test last one", category_id: cats.chains, price_paise: 50000, stock_quantity: 1, position: 61 }, "infinity-bracelet");
+await ok(db.from("store_settings").update({ value: { standard_paise: 6000, free_above_paise: 200000, express_paise: 15000 } }).eq("key", "shipping").select());
+await ok(db.from("store_settings").update({ value: { enabled: true, fee_paise: 4000, max_order_paise: 500000 } }).eq("key", "cod").select());
+await ok(db.from("serviceable_pincodes").insert([{ prefix: "6", min_days: 3, max_days: 5, cod: true, express: false }, { prefix: "560", min_days: 4, max_days: 6, cod: false, express: true }]));
+await ok(db.from("promo_codes").insert({ code: "TEST10", discount_type: "percent", discount_value: 10, min_order_paise: 100000, per_customer_limit: 1 }));
 await ok(db.from("product_questions").insert([{ product_id: cuff, user_id: shopper, question: "Does it open?", answer: "Yes, at the side." }, { product_id: cuff, user_id: shopper, question: "Not answered yet?" }]));
 // A review needs a delivered order behind it.
-const order = await ok(db.from("store_orders").insert({ customer_name: "Asha Test", phone: "9000000002", user_id: shopper, order_number: 900001, items: [{ name: "Test cuff" }], subtotal_paise: 150000 }).select("id").single());
-const item = await ok(db.from("store_order_items").insert({ order_id: order.id, seller_id: (await ok(db.from("sellers").select("id").eq("is_house", true).single())).id, product_id: cuff, name: "Test cuff", unit_price_paise: 150000, quantity: 1, net_paise: 150000, commission_bps: 0 }).select("id").single());
+const order = await ok(db.from("store_orders").insert({ customer_name: "Asha Test", phone: "9000000002", address: "1 Test Street", user_id: shopper, order_number: 900001, subtotal_paise: 150000, total_paise: 150000, payment_method: "cod", payment_status: "paid" }).select("id").single());
+const item = await ok(db.from("store_order_items").insert({ order_id: order.id, product_id: cuff, name: "Test cuff", unit_price_paise: 150000, quantity: 1, net_paise: 150000, status: "delivered" }).select("id").single());
 await ok(db.from("product_reviews").insert({ product_id: cuff, user_id: shopper, item_id: item.id, author: "Asha", rating: 4, title: "Lovely weight", body: "Sits well on the wrist." }));

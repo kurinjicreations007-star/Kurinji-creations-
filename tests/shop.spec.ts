@@ -4,7 +4,7 @@ import { rupees, shop } from "../src/data/shop";
 
 const pages = ["/", "/shop", "/shop?type=rings&sort=low", "/shop?q=lotvs&colour=Blue", "/shop?q=nothinglikethis", "/piece/test-cuff", "/piece/test-watch", "/piece/twin-strand-ring", "/bag", "/checkout", "/saved", "/made-to-order", "/help", "/admin", "/piece/nothing-here"];
 const ring = { price: 990 };
-const addRing = async (page: Page, size = "14") => { await page.goto("/piece/twin-strand-ring"); await page.getByRole("radio", { name: size }).check(); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByText("Added to bag.")).toBeVisible(); };
+const addRing = async (page: Page, size = "14") => { await page.goto("/piece/twin-strand-ring"); await page.getByRole("radio", { name: size }).check(); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible(); };
 /** wa.me is never contacted: the address is read and the request is stopped. */
 const catchWhatsapp = async (page: Page) => { await page.context().route("https://wa.me/**", (r) => r.fulfill({ body: "stopped" })); return page.context().waitForEvent("request", (r) => r.url().startsWith("https://wa.me/")).then((r) => new URL(r.url())); };
 
@@ -21,11 +21,11 @@ test("a customer can order a ring on WhatsApp", async ({ page }) => {
   await page.goto("/piece/twin-strand-ring");
   await page.getByRole("button", { name: "Add to bag" }).click();
   await expect(page.getByText("Choose a ring size first.")).toBeVisible();
-  await addRing(page); await page.getByRole("link", { name: "View bag" }).click();
+  await addRing(page); await page.getByRole("link", { name: "View bag" }).click(); await expect(page).toHaveURL(/\/bag$/);
   await page.getByRole("button", { name: "One more" }).click();
   await expect(page.getByLabel("Order total")).toContainText(rupees(ring.price * 2));
-  await page.reload(); await expect(page.getByText("Ring size (Indian): 14")).toBeVisible();
-  await page.getByRole("link", { name: "Enter delivery address" }).click();
+  await page.reload(); await expect(page.locator("#main").getByText("Ring size (Indian): 14")).toBeVisible();
+  await page.getByRole("link", { name: "Check out" }).click();
   await page.getByRole("button", { name: "Write my order in WhatsApp" }).click();
   await expect(page.getByText("Enter a 10-digit Indian mobile number.")).toBeVisible(); await expect(page.getByLabel("Full name")).toBeFocused();
   await page.getByLabel("Full name").fill("Test Person"); await page.getByLabel("Mobile number").fill("+91 98765 43210");
@@ -41,13 +41,13 @@ test("a customer can order a ring on WhatsApp", async ({ page }) => {
 
 test("same ring in two sizes stays as two lines, and removing works", async ({ page }) => {
   await addRing(page, "14"); await addRing(page, "16"); await addRing(page, "16"); await page.goto("/bag");
-  await expect(page.locator(".lines li")).toHaveCount(2); await expect(page.getByRole("link", { name: "Bag, 3 pieces" })).toBeVisible();
-  await page.getByRole("button", { name: /^Remove/ }).first().click(); await expect(page.locator(".lines li")).toHaveCount(1);
+  await expect(page.locator("#main .lines li")).toHaveCount(2); await expect(page.getByRole("link", { name: "Bag, 3 pieces" })).toBeVisible();
+  await page.getByRole("button", { name: /^Remove/ }).first().click(); await expect(page.locator("#main .lines li")).toHaveCount(1);
 });
 
 test("a changed or broken bag in the browser cannot change prices or crash the page", async ({ page }) => {
   await page.goto("/"); await page.evaluate(() => localStorage.setItem("kurinji-v1", JSON.stringify({ bag: [{ slug: "twin-strand-ring", option: "14", qty: 9999, price: 1 }, { slug: "gone", qty: 1 }, { slug: "twin-strand-ring", option: "99", qty: 1 }, null], saved: ["gone", 5] })));
-  await page.goto("/bag"); await expect(page.locator(".lines li")).toHaveCount(1); await expect(page.getByLabel("Order total")).toContainText(rupees(ring.price * 5));
+  await page.goto("/bag"); await expect(page.locator("#main .lines li")).toHaveCount(1); await expect(page.getByLabel("Order total")).toContainText(rupees(ring.price * 5));
   await expect(page.getByText("2 pieces in your bag can no longer be ordered")).toBeVisible(); await page.getByRole("button", { name: "OK" }).click(); await expect(page.getByText("can no longer be ordered")).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem("kurinji-v1", "{broken")); await page.reload(); await expect(page.getByText("Your bag is empty.")).toBeVisible();
 });
@@ -89,7 +89,7 @@ test("each colour and size has its own price and stock", async ({ page }) => {
   await page.getByRole("button", { name: "One more" }).click(); await expect(page.getByRole("button", { name: "One more" })).toBeDisabled();
   await page.getByRole("radio", { name: "Green" }).check(); await expect(page.getByRole("radio", { name: /^S ?, sold out/ })).toBeDisabled(); await expect(page.getByRole("radio", { name: /^S ?, sold out/ })).not.toBeChecked();
   await page.getByRole("radio", { name: "M", exact: true }).check(); await expect(buy).toContainText("₹1,800"); await page.getByRole("button", { name: "Add to bag" }).click();
-  await page.goto("/bag"); await expect(page.getByText("Colour: Green, Cuff size: M")).toBeVisible(); await expect(page.getByLabel("Order total")).toContainText("₹1,800");
+  await page.goto("/bag"); await expect(page.locator("#main").getByText("Colour: Green, Cuff size: M")).toBeVisible(); await expect(page.getByLabel("Order total")).toContainText("₹1,800");
 });
 
 test("a sold-out piece cannot be added, pictures enlarge, and recent looks appear", async ({ page }) => {
@@ -99,17 +99,25 @@ test("a sold-out piece cannot be added, pictures enlarge, and recent looks appea
   await expect(page.getByRole("region", { name: "Goes well with" }).locator(".card")).toHaveCount(4);
 });
 
-test("the old website, visitors and customers cannot see, sell or change what they should not", async ({ request }) => {
-  const db = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, rpc = (name: string, data: object, token = key) => request.post(`${db}/rest/v1/rpc/${name}`, { headers: { apikey: key, authorization: `Bearer ${token}` }, data });
-  const old = await (await rpc("search_products", { f: {} })).json(); expect(old.items.map((i: { slug: string }) => i.slug).sort()).toEqual(["test-cuff", "test-watch"]);
-  const rows = await (await request.get(`${db}/rest/v1/products?select=slug,is_sample`, { headers: { apikey: key } })).json(); expect(rows.filter((r: { is_sample: boolean }) => r.is_sample)).toEqual([]);
-  const product = { name: "Hacked", price_paise: 100, images: [{ src: "/x" }], stock: 1, was: 0, variants: [] };
-  expect((await rpc("save_product", { p_id: null, p: product })).ok()).toBe(false);
-  const { access_token } = await (await request.post(`${db}/auth/v1/token?grant_type=password`, { headers: { apikey: key }, data: { email: "shopper@demo.test", password: "demo-password-1" } })).json();
-  const id = (await (await rpc("shop_catalogue", {})).json())[0].id;
-  for (const p_id of [null, id]) expect((await rpc("save_product", { p_id, p: product }, access_token)).status()).toBe(403);
-  // A sample cannot be bought even by a request made by hand.
-  const service = process.env.SUPABASE_SERVICE_ROLE_KEY!, priced = await (await rpc("price_cart", { p: { items: [{ product_id: id, quantity: 1 }] } }, service)).json(); expect(priced).toMatchObject({ count: 0, total_paise: 0 }); expect(priced.problems).toHaveLength(1);
+test("visitors and customers cannot see, buy or change what they should not", async ({ request }) => {
+  const db = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, as = (token: string) => ({ apikey: key, authorization: `Bearer ${token}` }), rpc = (name: string, data: object, token = key) => request.post(`${db}/rest/v1/rpc/${name}`, { headers: as(token), data });
+  const { access_token: shopper } = await (await request.post(`${db}/auth/v1/token?grant_type=password`, { headers: { apikey: key }, data: { email: "shopper@demo.test", password: "demo-password-1" } })).json();
+  const all = await (await rpc("shop_catalogue", {})).json(), sample = all.find((p: { sample: boolean }) => p.sample).id;
+  expect(all.map((p: { slug: string }) => p.slug)).not.toContain("test-older");
+  // Private tables give nothing, and nothing can be written, whoever asks.
+  for (const token of [key, shopper]) {
+    for (const t of ["products", "store_orders", "store_order_items", "promo_codes", "refunds", "payment_transactions", "shipments", "store_inventory_logs", "rate_limits", "store_admins"]) { const r = await request.get(`${db}/rest/v1/${t}?select=*`, { headers: as(token) }); expect(r.ok() ? await r.json() : [], t).toEqual([]); }
+    for (const [t, change] of [["products", { price_paise: 100 }], ["store_settings", { value: {} }], ["promo_codes", { is_active: true }], ["store_orders", { payment_status: "paid" }]] as const) { const r = await request.patch(`${db}/rest/v1/${t}?${t === "store_settings" ? "key=neq.x" : "id=not.is.null"}`, { headers: { ...as(token), prefer: "return=representation" }, data: change }); expect(r.ok() ? await r.json() : [], t).toEqual([]); }
+    for (const [name, args] of [["place_order", { p: {} }], ["price_cart", { p: { items: [] } }], ["confirm_paid_order_and_decrement_stock", { p_order_id: sample, p_payment_id: "x" }], ["claim_refund", { p_id: sample }], ["settle_refund", { p_id: sample, p_ok: true, p_ref: "x" }], ["release_unpaid_order", { p_order: sample }], ["move_stock", { p_product: sample, p_variant: null, p_delta: 5, p_reason: "x", p_event: "x" }], ["adjust_stock", { p_product: sample, p_variant: null, p_delta: 5, p_reason: "x" }],
+      ["save_product", { p_id: sample, p: { name: "Hacked", price_paise: 100, images: [{ src: "/x" }], stock: 1, was: 0, variants: [] } }], ["cancel_order_item", { p_item: sample, p_reason: "x" }]] as const) expect((await rpc(name, args, token)).ok(), name).toBe(false);
+    expect((await request.post(`${db}/rest/v1/store_admins`, { headers: as(token), data: { user_id: sample } })).ok()).toBe(false);
+  }
+});
+
+test("without the server key the shop still works and orders go through WhatsApp", async ({ page, request }) => {
+  const at = "http://localhost:3002"; expect((await request.post(`${at}/api/quote`, { data: { items: [] } })).status()).toBe(503);
+  await page.goto(`${at}/piece/test-chain`); await page.getByRole("button", { name: "Add to bag" }).click(); await page.getByRole("dialog").getByRole("link", { name: "Check out" }).click();
+  await expect(page.getByRole("button", { name: "Write my order in WhatsApp" })).toBeVisible(); await expect(page.getByLabel("Coupon code")).toHaveCount(0);
 });
 
 test("a made-to-order request opens WhatsApp", async ({ page }) => {

@@ -7,10 +7,10 @@ import { call, db, explain, refreshShop } from "./db";
 type Item = { id: string; name: string; variant_title: string | null; quantity: number; status: string };
 type Refund = { id: string; amount_paise: number; reason: string; status: string; error: string | null };
 type Order = {
-  id: string; order_number: number; access_token: string; created_at: string; customer_name: string; phone: string; email: string | null; address: string | null; customer_note: string | null; status: string; payment_status: string; payment_method: string; razorpay_payment_id: string | null; total_paise: number | null; subtotal_paise: number;
+  id: string; order_number: number; access_token: string; created_at: string; customer_name: string; phone: string; email: string | null; address: string | null; customer_note: string | null; status: string; payment_status: string; payment_method: string; razorpay_payment_id: string | null; total_paise: number;
   store_order_items: Item[]; shipments: { id: string; courier: string; tracking_number: string; status: string }[]; refunds: Refund[];
 };
-const columns = "id,order_number,access_token,created_at,customer_name,phone,email,address,customer_note,status,payment_status,payment_method,razorpay_payment_id,total_paise,subtotal_paise,store_order_items(id,name,variant_title,quantity,status),shipments(id,courier,tracking_number,status),refunds(id,amount_paise,reason,status,error)";
+const columns = "id,order_number,access_token,created_at,customer_name,phone,email,address,customer_note,status,payment_status,payment_method,razorpay_payment_id,total_paise,store_order_items(id,name,variant_title,quantity,status),shipments(id,courier,tracking_number,status),refunds(id,amount_paise,reason,status,error)";
 const money = (p: number) => rupees(p / 100), unpaid = (o: Order) => ["pending", "failed"].includes(o.payment_status) && o.status === "new";
 const due = (o: Order) => o.refunds.filter((r) => r.status !== "processed");
 const views = {
@@ -18,7 +18,7 @@ const views = {
   "On the way": (o: Order) => o.status === "shipped", "Not paid": unpaid, All: () => true,
 };
 const said: Record<string, string> = { new: "New", confirmed: "To pack", processing: "To pack", packed: "Packed, to send", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled", returned: "Returned" };
-const paidText = (o: Order) => (o.payment_status === "cod_due" ? `Collect ${money(o.total_paise ?? 0)} on delivery` : unpaid(o) ? "Not paid yet, do not pack" : o.payment_status === "paid" ? "Paid" : o.payment_status === "refunded" ? "Refunded" : o.payment_status === "partially_refunded" ? "Partly refunded" : "Nothing to pay");
+const paidText = (o: Order) => (o.payment_status === "cod_due" ? `Collect ${money(o.total_paise)} on delivery` : unpaid(o) ? "Not paid yet, do not pack" : o.payment_status === "paid" ? "Paid" : o.payment_status === "refunded" ? "Refunded" : o.payment_status === "partially_refunded" ? "Partly refunded" : "Nothing to pay");
 
 export function Orders() {
   const [orders, setOrders] = useState<Order[]>(), [view, setView] = useState<keyof typeof views>("To do"), [msg, setMsg] = useState<{ text: string; bad?: boolean }>(), [busy, setBusy] = useState(false);
@@ -38,14 +38,14 @@ export function Orders() {
 
 function One({ o, run, busy }: { o: Order; run: (job: () => Promise<string>) => Promise<void>; busy: boolean }) {
   const live = o.store_order_items.filter((i) => i.status !== "cancelled"), name = `Order ${o.order_number}`, in_ = (s: string[]) => live.filter((i) => s.includes(i.status));
-  const toPack = unpaid(o) ? [] : in_(["confirmed", "processing"]), toSend = in_(["packed", "ready_for_dispatch"]), moving = o.shipments.filter((s) => ["shipped", "out_for_delivery", "delivery_failed"].includes(s.status)), canCancel = live.length > 0 && live.every((i) => ["pending", "confirmed", "processing", "packed", "ready_for_dispatch"].includes(i.status));
+  const toPack = unpaid(o) ? [] : in_(["confirmed", "processing"]), toSend = in_(["packed"]), moving = o.shipments.filter((s) => s.status === "shipped"), canCancel = live.length > 0 && live.every((i) => ["pending", "confirmed", "processing", "packed"].includes(i.status));
   const values = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v).trim()])); };
   const link = `${typeof location === "undefined" ? "" : location.origin}/order/${o.id}?token=${o.access_token}`;
   const news = `Hello ${o.customer_name}, this is Kurinji Creations about your order ${o.order_number}. ${o.status === "shipped" && moving[0] ? `It is on its way with ${moving[0].courier}, tracking number ${moving[0].tracking_number}. ` : ""}You can see it here: ${link}`;
   return (
     <li aria-label={name}>
       <div><h2>{name}</h2><p>{said[o.status] ?? o.status}. {paidText(o)}.</p><p className="muted">{new Date(o.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p></div>
-      <div><ul>{o.store_order_items.map((i) => <li key={i.id}>{i.quantity} × {i.name}{i.variant_title && `, ${i.variant_title}`}{i.status === "cancelled" && <span className="muted"> cancelled</span>}</li>)}</ul><p>Total {money(o.total_paise ?? o.subtotal_paise)}</p>{o.customer_note && <p className="muted">Note: {o.customer_note}</p>}</div>
+      <div><ul>{o.store_order_items.map((i) => <li key={i.id}>{i.quantity} × {i.name}{i.variant_title && `, ${i.variant_title}`}{i.status === "cancelled" && <span className="muted"> cancelled</span>}</li>)}</ul><p>Total {money(o.total_paise)}</p>{o.customer_note && <p className="muted">Note: {o.customer_note}</p>}</div>
       <address>{o.customer_name}<br />{o.address?.split("\n").map((l) => <span key={l}>{l}<br /></span>)}<a href={`tel:+91${o.phone}`}>{o.phone}</a>{o.email && <><br />{o.email}</>}</address>
       <div className="adm-do">
         {toPack.length > 0 && <button type="button" className="btn" disabled={busy} onClick={() => run(async () => { for (const i of toPack) await call("advance_order_item", { p_item: i.id, p_status: "packed" }); return `${name} is packed. Add the courier next.`; })}>Mark as packed</button>}
@@ -61,7 +61,7 @@ function One({ o, run, busy }: { o: Order; run: (job: () => Promise<string>) => 
         <a className="textbtn" href={`https://wa.me/91${o.phone}?text=${encodeURIComponent(news)}`} target="_blank" rel="noopener noreferrer" aria-label={`Message the customer of order ${o.order_number}`}>Message the customer</a>
         {canCancel && <button type="button" className="textbtn" disabled={busy} aria-label={`Cancel order ${o.order_number}`} onClick={() => { if (confirm(`Cancel order ${o.order_number}? The pieces go back into stock.`)) void run(async () => {
           // An unpaid order is let go in one step. Otherwise one by one, so the delivery charge is refunded with the last.
-          for (const i of o.payment_status === "pending" ? live.slice(0, 1) : live) await call("cancel_order_item", { p_item: i.id, p_reason: "Cancelled by the shop" });
+          for (const i of ["pending", "failed"].includes(o.payment_status) ? live.slice(0, 1) : live) await call("cancel_order_item", { p_item: i.id, p_reason: "Cancelled by the shop" });
           await refreshShop(); return `${name} is cancelled.${o.payment_status === "paid" ? " Send the refund next." : ""}`;
         }); }}>Cancel order</button>}
       </div>
