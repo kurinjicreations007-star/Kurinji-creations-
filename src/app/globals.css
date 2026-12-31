@@ -228,3 +228,27 @@ thead th { color: var(--silver); font-size: .9rem; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
 h1 + .lead { margin-top: 1rem; }
 @media (max-width: 47.99rem) { .thread { display: none; } }
+
+/* Admin */
+.narrow { max-width: 26rem; } .narrow h1 { margin-bottom: 1.6rem; }
+.stack { display: grid; gap: 1.2rem; }
+.adm-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+.adm-who { margin-block: .6rem; } .adm-who .textbtn { margin-left: .6rem; }
+.adm-msg { min-height: 1.7rem; margin-bottom: 1rem; }
+.adm-list li { display: grid; grid-template-columns: 5rem 1fr; gap: .6rem 1.2rem; align-items: center; padding-block: 1.2rem; border-top: 1px solid var(--line); }
+.adm-list h2 { font-size: 1.25rem; }
+.adm-pic { position: relative; aspect-ratio: 4 / 5; overflow: hidden; } .adm-pic img { object-fit: cover; }
+.adm-price, .adm-checks, .adm-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.adm-price input { width: 7.5rem; font-variant-numeric: tabular-nums; } .adm-price .btn { min-height: 3.1rem; padding: .5rem 1.2rem; }
+.adm-checks { gap: .2rem 1.6rem; } .adm-tools { gap: 0 1.4rem; } a.textbtn { display: inline-flex; align-items: center; }
+.adm-checks label, .adm-check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; cursor: pointer; }
+input[type="checkbox"] { flex: none; width: 1.3rem; min-height: 1.3rem; height: 1.3rem; padding: 0; accent-color: var(--lapis); }
+@media (min-width: 70rem) {
+  .adm-list li { grid-template-columns: 5rem 1fr 15rem 9rem 16rem; }
+  .adm-price, .adm-checks, .adm-tools { grid-column: auto; } .adm-checks { display: grid; }
+}
+.adm-form { max-width: 48rem; margin-top: 1.8rem; }
+.adm-photos { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: .6rem; }
+.adm-photos li { display: grid; justify-items: start; width: 7.5rem; } .adm-photos img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.adm-save { display: flex; align-items: center; gap: 1.6rem; }
+input[readonly] { opacity: .7; }

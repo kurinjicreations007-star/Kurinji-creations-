@@ -3,11 +3,13 @@ import Link from "next/link";
 import { PieceCard } from "@/components/piece-card";
 import { SampleNote } from "@/components/sample-note";
 import { Strand } from "@/components/strand";
-import { categories, pieces, rupees } from "@/data/shop";
+import { categories, rupees } from "@/data/shop";
+import { getPieces } from "@/lib/pieces";
 
 const metal = (d: string) => <><path className="m1" d={d} /><path className="m2" d={d} /><path className="m3" d={d} /></>;
 
-export default function Home() {
+export default async function Home() {
+  const pieces = await getPieces();
   const [first, ...rest] = pieces;
   return (
     <>
@@ -26,7 +28,7 @@ export default function Home() {
 
       {first && (
         <section className="wrap feature" aria-labelledby="feature-h">
-          <div className="feature-pic"><Image src={`/pieces/${(first.images[1] ?? first.images[0]).file}`} alt={(first.images[1] ?? first.images[0]).alt} fill sizes="(min-width: 60rem) 55vw, 100vw" quality={88} /></div>
+          <div className="feature-pic"><Image src={(first.images[1] ?? first.images[0]).src} alt={(first.images[1] ?? first.images[0]).alt} fill sizes="(min-width: 60rem) 55vw, 100vw" quality={88} /></div>
           <div className="feature-text">
             <h2 id="feature-h">{first.name}</h2>
             <p>{first.summary}</p>
@@ -36,11 +38,11 @@ export default function Home() {
         </section>
       )}
 
-      <section className="wrap section" aria-labelledby="more-h">
+      {rest.length > 0 && <section className="wrap section" aria-labelledby="more-h">
         <div className="section-head"><h2 id="more-h">More pieces</h2><Link href="/shop">See all {pieces.length}</Link></div>
         <div className="grid">{rest.slice(0, 8).map((p) => <PieceCard key={p.slug} piece={p} />)}</div>
-        <SampleNote />
-      </section>
+        <SampleNote show={pieces.some((p) => p.sample)} />
+      </section>}
 
       <Strand />
       <section className="wrap section types" aria-labelledby="types-h">
@@ -48,7 +50,7 @@ export default function Home() {
         <ul>
           {categories.map((c) => {
             const pic = pieces.find((p) => p.category === c.slug)?.images[0];
-            return <li key={c.slug}><Link href={`/shop?type=${c.slug}`}>{pic && <span className="type-pic"><Image src={`/pieces/${pic.file}`} alt="" fill sizes="6rem" /></span>}<span>{c.name}</span></Link></li>;
+            return <li key={c.slug}><Link href={`/shop?type=${c.slug}`}>{pic && <span className="type-pic"><Image src={pic.src} alt="" fill sizes="6rem" /></span>}<span>{c.name}</span></Link></li>;
           })}
         </ul>
       </section>

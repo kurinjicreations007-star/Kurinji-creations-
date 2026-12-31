@@ -1,0 +1,361 @@
+[
+ {
+  "slug": "lotus-pendant",
+  "name": "Lotus pendant",
+  "category": "necklaces",
+  "price": 2490,
+  "summary": "Nine layered petals around one long blue stone, on a link chain.",
+  "details": [
+   "Blue enamel petals edged in silver tone",
+   "Small clear stones along three petals",
+   "Comes on its own chain"
+  ],
+  "images": [
+   {
+    "src": "/pieces/lotus-pendant-1.webp",
+    "alt": "Blue and silver lotus pendant on a link chain"
+   },
+   {
+    "src": "/pieces/lotus-pendant-2.webp",
+    "alt": "Close view of the layered petals and centre stone"
+   }
+  ],
+  "option_label": null,
+  "option_values": [],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 1
+ },
+ {
+  "slug": "infinity-necklace",
+  "name": "Lotus infinity necklace",
+  "category": "necklaces",
+  "price": 2890,
+  "summary": "Two strands, one blue and one silver, crossing behind a small lotus.",
+  "details": [
+   "Twin-strand infinity loop",
+   "Lotus at the crossing with a blue centre stone",
+   "Chain joins at both sides so the loop stays level"
+  ],
+  "images": [
+   {
+    "src": "/pieces/infinity-necklace-1.webp",
+    "alt": "Necklace with a blue and silver infinity loop and a small lotus"
+   },
+   {
+    "src": "/pieces/infinity-necklace-2.webp",
+    "alt": "Close view of the lotus over the crossing strands"
+   }
+  ],
+  "option_label": null,
+  "option_values": [],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 2
+ },
+ {
+  "slug": "lotus-jhumkas",
+  "name": "Lotus jhumkas",
+  "category": "earrings",
+  "price": 1890,
+  "summary": "A lotus stud above a polished dome, finished with blue and pearl drops.",
+  "details": [
+   "Ten small enamel petals around each dome",
+   "Alternating blue and pearl beads at the rim",
+   "Sold as a pair"
+  ],
+  "images": [
+   {
+    "src": "/pieces/lotus-jhumkas-1.webp",
+    "alt": "Pair of silver jhumka earrings with lotus tops"
+   },
+   {
+    "src": "/pieces/lotus-jhumkas-2.webp",
+    "alt": "Close view of the dome, petals and bead drops"
+   }
+  ],
+  "option_label": null,
+  "option_values": [],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 3
+ },
+ {
+  "slug": "petal-drops",
+  "name": "Petal drops",
+  "category": "earrings",
+  "price": 1490,
+  "summary": "One oval blue stone hanging free inside a petal of clear stones.",
+  "details": [
+   "Open petal frame",
+   "Round clear stone above",
+   "Hook fitting, sold as a pair"
+  ],
+  "images": [
+   {
+    "src": "/pieces/petal-drops-1.webp",
+    "alt": "Pair of drop earrings with blue oval stones in petal frames"
+   },
+   {
+    "src": "/pieces/petal-drops-2.webp",
+    "alt": "Close view of one petal drop"
+   }
+  ],
+  "option_label": null,
+  "option_values": [],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 4
+ },
+ {
+  "slug": "lotus-studs",
+  "name": "Lotus studs",
+  "category": "earrings",
+  "price": 1290,
+  "summary": "The lotus on its own, sized to sit on the lobe.",
+  "details": [
+   "Layered petals in blue and silver tone",
+   "Blue centre stone",
+   "Sold as a pair"
+  ],
+  "images": [
+   {
+    "src": "/pieces/lotus-studs-1.webp",
+    "alt": "Pair of blue and silver lotus stud earrings"
+   },
+   {
+    "src": "/pieces/lotus-studs-2.webp",
+    "alt": "Close view of one lotus stud"
+   }
+  ],
+  "option_label": null,
+  "option_values": [],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 5
+ },
+ {
+  "slug": "blue-halo-ring",
+  "name": "Blue halo ring",
+  "category": "rings",
+  "price": 1990,
+  "summary": "An oval blue stone in a ring of small clear ones.",
+  "details": [
+   "Oval centre stone",
+   "Clear stone halo and shoulders",
+   "Flat, polished band"
+  ],
+  "images": [
+   {
+    "src": "/pieces/blue-halo-ring-1.webp",
+    "alt": "Silver ring with an oval blue stone and clear halo"
+   },
+   {
+    "src": "/pieces/blue-halo-ring-2.webp",
+    "alt": "The same ring from the side, showing the raised setting"
+   }
+  ],
+  "option_label": "Ring size (Indian)",
+  "option_values": [
+   "8",
+   "10",
+   "12",
+   "14",
+   "16",
+   "18",
+   "20"
+  ],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 6
+ },
+ {
+  "slug": "twin-strand-ring",
+  "name": "Twin strand ring",
+  "category": "rings",
+  "price": 990,
+  "summary": "A blue strand and a silver strand, twisted all the way round.",
+  "details": [
+   "Rounded strands, comfortable for daily wear",
+   "Same twist as the twin strand bangles"
+  ],
+  "images": [
+   {
+    "src": "/pieces/twin-strand-ring-1.webp",
+    "alt": "Ring made of twisted blue and silver strands"
+   },
+   {
+    "src": "/pieces/twin-strand-ring-2.webp",
+    "alt": "The twisted ring standing on edge"
+   }
+  ],
+  "option_label": "Ring size (Indian)",
+  "option_values": [
+   "8",
+   "10",
+   "12",
+   "14",
+   "16",
+   "18",
+   "20"
+  ],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 7
+ },
+ {
+  "slug": "blue-line-band",
+  "name": "Blue line band",
+  "category": "rings",
+  "price": 1690,
+  "summary": "Blue and clear stones in turn, set all the way round.",
+  "details": [
+   "Stones sit low in the band",
+   "Stacks with the twin strand ring"
+  ],
+  "images": [
+   {
+    "src": "/pieces/blue-line-band-1.webp",
+    "alt": "Silver band set with alternating blue and clear stones"
+   },
+   {
+    "src": "/pieces/blue-line-band-2.webp",
+    "alt": "The band standing on edge"
+   }
+  ],
+  "option_label": "Ring size (Indian)",
+  "option_values": [
+   "8",
+   "10",
+   "12",
+   "14",
+   "16",
+   "18",
+   "20"
+  ],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 8
+ },
+ {
+  "slug": "twin-strand-bangle",
+  "name": "Twin strand bangles",
+  "category": "bangles-bracelets",
+  "price": 2190,
+  "summary": "Two slim bangles, each twisted from a blue and a silver strand.",
+  "details": [
+   "Set of two",
+   "Closed bangle, slides over the hand"
+  ],
+  "images": [
+   {
+    "src": "/pieces/twin-strand-bangle-1.webp",
+    "alt": "Two bangles twisted from blue and silver strands"
+   },
+   {
+    "src": "/pieces/twin-strand-bangle-2.webp",
+    "alt": "The bangles seen from the side"
+   }
+  ],
+  "option_label": "Bangle size",
+  "option_values": [
+   "2.2",
+   "2.4",
+   "2.6",
+   "2.8"
+  ],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 9
+ },
+ {
+  "slug": "infinity-bracelet",
+  "name": "Infinity bracelet",
+  "category": "bangles-bracelets",
+  "price": 1590,
+  "summary": "The twin-strand infinity loop on a fine link chain.",
+  "details": [
+   "Loop is blue on one side and silver on the other",
+   "Link chain bracelet"
+  ],
+  "images": [
+   {
+    "src": "/pieces/infinity-bracelet-1.webp",
+    "alt": "Chain bracelet with a blue and silver infinity loop"
+   },
+   {
+    "src": "/pieces/infinity-bracelet-2.webp",
+    "alt": "Close view of the infinity loop"
+   }
+  ],
+  "option_label": null,
+  "option_values": [],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 10
+ },
+ {
+  "slug": "petal-anklet",
+  "name": "Petal anklet",
+  "category": "anklets",
+  "price": 1390,
+  "summary": "Small blue petals and pearl beads along a link chain.",
+  "details": [
+   "Petal and pearl drops in turn",
+   "Sold singly"
+  ],
+  "images": [
+   {
+    "src": "/pieces/petal-anklet-1.webp",
+    "alt": "Chain anklet with blue petal and pearl drops"
+   },
+   {
+    "src": "/pieces/petal-anklet-2.webp",
+    "alt": "Close view of one petal drop between pearls"
+   }
+  ],
+  "option_label": null,
+  "option_values": [],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 11
+ },
+ {
+  "slug": "lotus-hairpin",
+  "name": "Lotus hairpin",
+  "category": "hair",
+  "price": 1190,
+  "summary": "A full lotus on a two-pronged pin that holds a bun in place.",
+  "details": [
+   "Waved prongs for grip",
+   "Blue centre stone"
+  ],
+  "images": [
+   {
+    "src": "/pieces/lotus-hairpin-1.webp",
+    "alt": "Two-pronged hairpin topped with a blue and silver lotus"
+   },
+   {
+    "src": "/pieces/lotus-hairpin-2.webp",
+    "alt": "Close view of the lotus on the hairpin"
+   }
+  ],
+  "option_label": null,
+  "option_values": [],
+  "sold_out": false,
+  "hidden": false,
+  "sample": true,
+  "position": 12
+ }
+]

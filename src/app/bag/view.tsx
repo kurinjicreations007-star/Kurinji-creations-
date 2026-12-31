@@ -2,18 +2,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Qty } from "@/components/qty";
+import { usePieces } from "@/components/pieces-provider";
 import { rupees } from "@/data/shop";
-import { setQty, useStore } from "@/lib/store";
+import { clearUnavailable, setQty, useStore } from "@/lib/store";
 
 export function BagView() {
-  const { ready, lines, total } = useStore();
+  const { ready, lines, total, gone } = useStore();
+  const pieces = usePieces(), clearGone = () => clearUnavailable(pieces);
   if (!ready) return <p className="muted">Opening your bag…</p>;
-  if (!lines.length) return <><p className="lead">Your bag is empty.</p><Link className="btn" href="/shop">Shop all pieces</Link></>;
+  const notice = gone > 0 && <p className="notice" role="status">{gone === 1 ? "A piece" : `${gone} pieces`} in your bag can no longer be ordered, so we left {gone === 1 ? "it" : "them"} out. <button type="button" className="textbtn" onClick={clearGone}>OK</button></p>;
+  if (!lines.length) return <>{notice}<p className="lead">Your bag is empty.</p><Link className="btn" href="/shop">Shop all pieces</Link></>;
   return (
-    <div className="two">
+    <>{notice}<div className="two">
       <ul className="lines">{lines.map((l) => (
         <li key={l.slug + l.option}>
-          <Link href={`/piece/${l.slug}`} className="line-pic" tabIndex={-1} aria-hidden="true"><Image src={`/pieces/${l.piece.images[0].file}`} alt="" fill sizes="7rem" /></Link>
+          <Link href={`/piece/${l.slug}`} className="line-pic" tabIndex={-1} aria-hidden="true"><Image src={l.piece.images[0].src} alt="" fill sizes="7rem" /></Link>
           <div>
             <h2><Link href={`/piece/${l.slug}`}>{l.piece.name}</Link></h2>
             {l.option && <p className="muted">{l.piece.options?.label}: {l.option}</p>}
@@ -27,6 +30,6 @@ export function BagView() {
         <p className="muted">We confirm the delivery charge before you pay.</p>
         <Link className="btn" href="/checkout">Enter delivery address</Link>
       </aside>
-    </div>
+    </div></>
   );
 }

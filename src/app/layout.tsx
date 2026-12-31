@@ -5,7 +5,9 @@ import "@fontsource-variable/montserrat/wght.css";
 import "./globals.css";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { PiecesProvider } from "@/components/pieces-provider";
 import { shop } from "@/data/shop";
+import { getPieces } from "@/lib/pieces";
 
 const description = "Handcrafted jewellery and accessories in sapphire blue and silver: necklaces, earrings, rings, bangles, anklets and hairpins. Order on WhatsApp.";
 export const metadata: Metadata = {
@@ -16,13 +18,15 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#010511", colorScheme: "dark" };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-IN">
       <body>
         <a className="skip" href="#main">Skip to content</a>
-        <Header />
-        <main id="main" tabIndex={-1}>{children}</main>
+        <PiecesProvider pieces={await getPieces()}>
+          <Header />
+          <main id="main" tabIndex={-1}>{children}</main>
+        </PiecesProvider>
         <Footer />
       </body>
     </html>
