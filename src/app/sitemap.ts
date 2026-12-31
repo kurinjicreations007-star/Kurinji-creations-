@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { pieces, shop } from "@/data/shop";
-export default function sitemap(): MetadataRoute.Sitemap {
-  return ["", "/shop", "/made-to-order", "/help", ...pieces.map((p) => `/piece/${p.slug}`)].map((p) => ({ url: shop.url + p }));
+import { shop } from "@/data/shop";
+import { getPieces } from "@/lib/pieces";
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  return ["", "/shop", "/made-to-order", "/help", ...(await getPieces()).map((p) => `/piece/${p.slug}`)].map((p) => ({ url: shop.url + p }));
 }

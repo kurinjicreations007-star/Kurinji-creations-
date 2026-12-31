@@ -1,18 +1,16 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { pieces, rupees, shop } from "../src/data/shop";
+import { rupees, shop } from "../src/data/shop";
 import { existsSync } from "node:fs";
+import pieces from "./pieces.json";
 
-const pages = ["/", "/shop", "/shop?type=rings&sort=low", "/piece/twin-strand-ring", "/bag", "/checkout", "/saved", "/made-to-order", "/help", "/nothing-here"];
+const pages = ["/", "/shop", "/shop?type=rings&sort=low", "/piece/twin-strand-ring", "/bag", "/checkout", "/saved", "/made-to-order", "/help", "/admin", "/piece/nothing-here"];
 const ring = pieces.find((p) => p.slug === "twin-strand-ring")!;
 const addRing = async (page: Page, size = "14") => { await page.goto("/piece/twin-strand-ring"); await page.getByRole("radio", { name: size }).check(); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByText("Added to bag.")).toBeVisible(); };
 /** wa.me is never contacted: the address is read and the request is stopped. */
 const catchWhatsapp = async (page: Page) => { await page.context().route("https://wa.me/**", (r) => r.fulfill({ body: "stopped" })); return page.context().waitForEvent("request", (r) => r.url().startsWith("https://wa.me/")).then((r) => new URL(r.url())); };
 
-test("catalogue is complete", () => {
-  expect(new Set(pieces.map((p) => p.slug)).size).toBe(pieces.length);
-  for (const p of pieces) { expect(Number.isInteger(p.price) && p.price > 0).toBe(true); expect(p.images.length).toBeGreaterThan(0); for (const i of p.images) { expect(existsSync(`public/pieces/${i.file}`), i.file).toBe(true); expect(i.alt).toBeTruthy(); } }
-});
+test("the sample pictures exist", () => { for (const i of pieces.flatMap((p) => p.images)) expect(existsSync(`public${i.src}`), i.src).toBe(true); });
 
 for (const url of pages) test(`${url} is accessible, fits the screen and has no errors`, async ({ page }) => {
   const errors: string[] = [];
@@ -52,8 +50,9 @@ test("same ring in two sizes stays as two lines, and removing works", async ({ p
 });
 
 test("a changed or broken bag in the browser cannot change prices or crash the page", async ({ page }) => {
-  await page.goto("/"); await page.evaluate(() => localStorage.setItem("kurinji-v1", JSON.stringify({ bag: [{ slug: "twin-strand-ring", option: "14", qty: 9999, price: 1 }, { slug: "gone", qty: 1 }, { slug: "twin-strand-ring", option: "99", qty: 1 }, null], saved: ["gone"] })));
+  await page.goto("/"); await page.evaluate(() => localStorage.setItem("kurinji-v1", JSON.stringify({ bag: [{ slug: "twin-strand-ring", option: "14", qty: 9999, price: 1 }, { slug: "gone", qty: 1 }, { slug: "twin-strand-ring", option: "99", qty: 1 }, null], saved: ["gone", 5] })));
   await page.goto("/bag"); await expect(page.locator(".lines li")).toHaveCount(1); await expect(page.getByLabel("Order total")).toContainText(rupees(ring.price * 10));
+  await expect(page.getByText("2 pieces in your bag can no longer be ordered")).toBeVisible(); await page.getByRole("button", { name: "OK" }).click(); await expect(page.getByText("can no longer be ordered")).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem("kurinji-v1", "{broken")); await page.reload(); await expect(page.getByText("Your bag is empty.")).toBeVisible();
 });
 

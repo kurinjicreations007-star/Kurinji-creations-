@@ -8,8 +8,8 @@ export function PieceCard({ piece, sizes = "(min-width: 60rem) 24vw, 46vw", eage
   return (
     <article className="card">
       <div className="card-pic">
-        <Image src={`/pieces/${main.file}`} alt={main.alt} fill sizes={sizes} quality={88} priority={eager} />
-        {second && <Image className="card-second" src={`/pieces/${second.file}`} alt="" fill sizes={sizes} quality={88} />}
+        <Image src={main.src} alt={main.alt} fill sizes={sizes} quality={88} priority={eager} />
+        {second && <Image className="card-second" src={second.src} alt="" fill sizes={sizes} quality={88} />}
         <SaveButton slug={piece.slug} name={piece.name} />
       </div>
       <h3><Link href={`/piece/${piece.slug}`}>{piece.name}</Link></h3>

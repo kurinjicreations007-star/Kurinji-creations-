@@ -1,6 +1,6 @@
 # Kurinji Creations
 
-The shop website for Kurinji Creations. Customers choose pieces, fill in their address, and the site writes the order as a WhatsApp message for them to send. There is no database, account or payment key to set up.
+The shop website for Kurinji Creations. Customers choose pieces, fill in their address, and the site writes the order as a WhatsApp message for them to send. Products are managed at `/admin` and stored in Supabase.
 
 ## Run it
 
@@ -9,20 +9,24 @@ Needs Node.js 22.
 ```bash
 npm install
 npm run dev                      # http://localhost:3000
-npm run build && npm test        # browser tests of ordering, layout and accessibility
+npm test                         # builds, then tests ordering, admin, layout and accessibility on a stand-in database
 ```
 
 To put it online, import the repository in Vercel; it publishes from `main`. Set `NEXT_PUBLIC_SITE_URL` only if link previews should use a different address.
 
-## Add your own pieces
+## Manage products
 
-Everything you may want to change is in `src/data/shop.ts`: WhatsApp number, Instagram, categories, pieces, prices and sizes.
+Open `/admin` and sign in with an admin email and password. There you can add, edit, hide and delete products, change prices, upload photos and mark pieces sold out. The shop shows changes straight away.
 
-1. Put the photos in `public/pieces`. Upright photos (4:5) on a dark blue or black cloth suit the site best.
-2. Copy one of the entries in `pieces`, change the text, price and photo names, and leave out `sample: true`.
-3. Delete the sample entries. The "Sample catalogue" note disappears when none are left.
+Products are in the `shop_pieces` table and photos in the `shop-pieces` bucket of the Supabase project named in `src/lib/supabase.ts`. The database itself refuses changes from anyone who is not in `store_admins`. To add another admin, they need an account in that project; then run this in the Supabase SQL editor:
 
-Set `soldOut: true` on a piece to stop orders for it.
+```sql
+insert into store_admins (user_id) select id from auth.users where email = 'their@email';
+```
+
+The table is created by `supabase/migrations/202612310001_shop_pieces.sql`. Run it before deploying to a new Supabase project, because the site cannot be built without it.
+
+The WhatsApp number, Instagram link and list of types are in `src/data/shop.ts`.
 
 ## Logo
 
