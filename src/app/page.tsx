@@ -1,0 +1,74 @@
+import Image from "next/image";
+import Link from "next/link";
+import { PieceCard } from "@/components/piece-card";
+import { SampleNote } from "@/components/sample-note";
+import { Strand } from "@/components/strand";
+import { categories, pieces, rupees } from "@/data/shop";
+
+const metal = (d: string) => <><path className="m1" d={d} /><path className="m2" d={d} /><path className="m3" d={d} /></>;
+
+export default function Home() {
+  const [first, ...rest] = pieces;
+  return (
+    <>
+      <section className="hero">
+        <div className="hero-stage">
+          <svg className="thread thread-blue" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">{metal("M0 150C180 200 330 22 600 22")}{metal("M0 96C200 180 380 22 600 22")}</svg>
+          <svg className="thread thread-silver" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">{metal("M600 150C420 200 270 22 0 22")}{metal("M600 96C400 180 220 22 0 22")}</svg>
+          <Image src="/brand/logo.webp" alt="Kurinji Creations, handcrafted jewellery" width={765} height={870} className="hero-logo" priority quality={88} sizes="(min-width: 60rem) 30rem, 80vw" />
+        </div>
+        <div className="wrap hero-text">
+          <h1>Jewellery in sapphire blue and silver</h1>
+          <p>Lotus petals, twin strands and blue stones, for every day and for the days you dress up.</p>
+          <Link className="btn" href="/shop">Shop all pieces</Link>
+        </div>
+      </section>
+
+      {first && (
+        <section className="wrap feature" aria-labelledby="feature-h">
+          <div className="feature-pic"><Image src={`/pieces/${(first.images[1] ?? first.images[0]).file}`} alt={(first.images[1] ?? first.images[0]).alt} fill sizes="(min-width: 60rem) 55vw, 100vw" quality={88} /></div>
+          <div className="feature-text">
+            <h2 id="feature-h">{first.name}</h2>
+            <p>{first.summary}</p>
+            <p className="price">{rupees(first.price)}</p>
+            <Link className="btn" href={`/piece/${first.slug}`}>See the {first.name.toLowerCase()}</Link>
+          </div>
+        </section>
+      )}
+
+      <section className="wrap section" aria-labelledby="more-h">
+        <div className="section-head"><h2 id="more-h">More pieces</h2><Link href="/shop">See all {pieces.length}</Link></div>
+        <div className="grid">{rest.slice(0, 8).map((p) => <PieceCard key={p.slug} piece={p} />)}</div>
+        <SampleNote />
+      </section>
+
+      <Strand />
+      <section className="wrap section types" aria-labelledby="types-h">
+        <h2 id="types-h">Shop by type</h2>
+        <ul>
+          {categories.map((c) => {
+            const pic = pieces.find((p) => p.category === c.slug)?.images[0];
+            return <li key={c.slug}><Link href={`/shop?type=${c.slug}`}>{pic && <span className="type-pic"><Image src={`/pieces/${pic.file}`} alt="" fill sizes="6rem" /></span>}<span>{c.name}</span></Link></li>;
+          })}
+        </ul>
+      </section>
+
+      <Strand />
+      <section className="wrap section split" aria-labelledby="how-h">
+        <div>
+          <h2 id="how-h">How ordering works</h2>
+          <ol className="steps">
+            <li><h3>Fill your bag</h3><p>Choose your pieces and sizes, then add your delivery address.</p></li>
+            <li><h3>Send it on WhatsApp</h3><p>We write the order message for you. You press send.</p></li>
+            <li><h3>We confirm with you</h3><p>We reply with the delivery charge and how to pay. Nothing is charged on this site.</p></li>
+          </ol>
+        </div>
+        <div className="made">
+          <h2>Something made for you</h2>
+          <p>A colour to match a saree, a name, a set for a wedding. Tell us what you have in mind and we will tell you what we can make.</p>
+          <Link className="btn btn-line" href="/made-to-order">Describe your piece</Link>
+        </div>
+      </section>
+    </>
+  );
+}
