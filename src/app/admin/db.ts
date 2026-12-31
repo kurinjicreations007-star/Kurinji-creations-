@@ -11,6 +11,8 @@ export function explain(e: { message?: string; code?: string } | null | undefine
   if (e?.code === "42501" || /row-level security|JWT|not authenticated/i.test(m)) return "Your sign-in has ended or has no admin access. Sign out, then sign in again.";
   if (/fetch|network|load failed/i.test(m)) return "No connection to the database. Check your internet and try again.";
   if (e?.code === "23505") return "Two choices are the same. Give each one a different colour or size.";
+  // The database writes these messages for people.
+  if (e?.code === "P0001") return m;
   return `That did not save. ${m}`;
 }
 type VariantRow = { id: string; colour: string | null; size: string | null; price_paise: number | null; stock_quantity: number; sort_order: number };
@@ -35,11 +37,14 @@ export async function listAll() {
   return { rows, categories: cats.data as Category[] };
 }
 /** Writes only count if a row came back: without admin access the database silently changes nothing. */
-export async function updateRow(id: string, change: Partial<Row>) {
-  const { data, error } = await db.from("products").update(change).eq("id", id).select("id");
+export async function must<T>(write: PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>) {
+  const { data, error } = await write;
   if (error) throw error;
-  if (!data.length) throw { code: "42501" };
+  if (!data?.length) throw { code: "42501" };
+  return data;
 }
+export const updateRow = (id: string, change: Partial<Row>) => must(db.from("products").update(change).eq("id", id).select("id"));
+export async function call(name: string, args: object) { const { error } = await db.rpc(name, args); if (error) throw error; }
 /** Moves stock by the difference and records it in the stock history. */
 export async function changeStock(row: Row, to: number) {
   const { error } = await db.rpc("adjust_stock", { p_product: row.id, p_variant: null, p_delta: to - row.stock_quantity, p_reason: "Edited in admin" });

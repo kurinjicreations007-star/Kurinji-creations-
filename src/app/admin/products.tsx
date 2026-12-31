@@ -2,32 +2,22 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { rupees } from "@/data/shop";
-import { changeStock, db, deleteRow, explain, isShown, listAll, refreshShop, showing, updateRow, type Category, type Row } from "./db";
+import { changeStock, deleteRow, explain, isShown, listAll, refreshShop, showing, updateRow, type Category, type Row } from "./db";
 import { Editor } from "./editor";
 
-export function Products({ who }: { who: string }) {
-  const [rows, setRows] = useState<Row[]>(), [cats, setCats] = useState<Category[]>([]), [find, setFind] = useState(""), [allowed, setAllowed] = useState(true), [editing, setEditing] = useState<Row | "new">(), [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
+export function Products() {
+  const [rows, setRows] = useState<Row[]>(), [cats, setCats] = useState<Category[]>([]), [find, setFind] = useState(""), [editing, setEditing] = useState<Row | "new">(), [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
   const read = async () => { const all = await listAll(); setRows(all.rows); setCats(all.categories); };
-  const load = async () => {
-    try {
-      const { data, error } = await db.from("store_admins").select("user_id").limit(1);
-      if (error) throw error;
-      setAllowed(data.length > 0);
-      if (data.length) await read();
-    } catch (e) { setMsg({ text: explain(e as Error), bad: true }); }
-  };
+  const load = () => read().catch((e) => setMsg({ text: explain(e), bad: true }));
   useEffect(() => { void load(); }, []);
   const saved = async (text: string) => { const now = await refreshShop(); setMsg({ text: now ? text : `${text} The shop will show it within five minutes.` }); };
   const run = async (job: () => Promise<string>) => { try { const text = await job(); await read(); await saved(text); } catch (e) { setMsg({ text: explain(e as Error), bad: true }); } };
-  const out = <button type="button" className="textbtn" onClick={() => db.auth.signOut({ scope: "local" })}>Sign out</button>;
 
-  if (!allowed) return <><h1>No admin access</h1><p className="lead">{who} is signed in but is not an admin of this shop.</p>{out}</>;
   if (editing) return <Editor row={editing === "new" ? undefined : editing} categories={cats} close={() => setEditing(undefined)}
     done={async (text) => { setEditing(undefined); window.scrollTo(0, 0); await run(async () => text); }} />;
   return (
     <>
       <div className="adm-head"><h1>Manage products</h1><button type="button" className="btn" onClick={() => { setMsg(undefined); setEditing("new"); }}>Add a product</button></div>
-      <p className="muted adm-who">Signed in as {who}. {out}</p>
       <p role="status" className={msg?.bad ? "adm-msg error" : "adm-msg"}>{msg?.text}</p>
       {!rows ? !msg && <p className="muted">Loading products…</p> : !rows.length ? <p className="lead">No products yet. Add your first one.</p> : (
         <><label className="adm-find">Find a product<input type="search" value={find} onChange={(e) => setFind(e.target.value)} /></label>

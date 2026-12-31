@@ -1,17 +1,40 @@
 "use client";
 import Link from "next/link";
-import { useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { SampleNote } from "@/components/sample-note";
 import { rupees, whatsappLink } from "@/data/shop";
-import { check, orderMessage, states, type Delivery } from "@/lib/order";
-import { emptyBag, useStore } from "@/lib/store";
+import { arrives, check, orderMessage, phoneDigits, states, type Delivery, type Quote } from "@/lib/order";
+import { pay, post, type PayDetails } from "@/lib/pay";
+import type { Selling } from "@/lib/selling";
+import { emptyBag, rememberOrder, setCoupon, setPin, useStore } from "@/lib/store";
 
-const blank: Delivery = { name: "", phone: "", address: "", city: "", state: "Tamil Nadu", pin: "", note: "" };
-const order: (keyof Delivery)[] = ["name", "phone", "address", "city", "state", "pin"];
+const blank: Delivery = { name: "", phone: "", email: "", address: "", city: "", state: "Tamil Nadu", pin: "", note: "" };
+const order: (keyof Delivery)[] = ["name", "phone", "email", "address", "city", "pin", "state"];
+const money = (paise: number) => rupees(paise / 100);
+type Placed = { id: string; token: string; number: number; placed: boolean; pay: PayDetails };
 
-export function CheckoutForm() {
-  const { ready, lines, total } = useStore();
-  const [d, setD] = useState(blank), [errors, setErrors] = useState<ReturnType<typeof check>>({}), [sent, setSent] = useState<{ ref: string; url: string }>(), [done, setDone] = useState(false);
+export function CheckoutForm({ selling }: { selling: Selling }) {
+  const { ready, lines, total, pin, coupon } = useStore(), router = useRouter();
+  const [typed, setTyped] = useState<Partial<Delivery>>({}), [errors, setErrors] = useState<ReturnType<typeof check>>({}), [sent, setSent] = useState<{ ref: string; url: string }>(), [done, setDone] = useState(false);
+  const [quote, setQuote] = useState<Quote>(), [quoted, setQuoted] = useState(""), [again, setAgain] = useState(0), [problem, setProblem] = useState(""), [busy, setBusy] = useState(""), [code, setCode] = useState("");
+  const [method, setMethod] = useState<"razorpay" | "cod">(selling.online ? "razorpay" : "cod"), [delivery, setDelivery] = useState<"standard" | "express">("standard"), [chat, setChat] = useState(false);
+  const attempt = useRef<{ body: string; key: string }>(undefined);
+  const d: Delivery = { ...blank, pin, ...typed }, sample = lines.some((l) => l.piece.sample), online = selling.orders && !sample && !chat;
+  const items = useMemo(() => lines.map((l) => ({ product_id: l.piece.id, variant_id: l.variant?.id ?? null, quantity: l.qty })), [lines]);
+  const phone = /^[6-9]\d{9}$/.test(phoneDigits(d.phone)) ? phoneDigits(d.phone) : "";
+  const ask = online && items.length ? JSON.stringify({ items, coupon, pincode: /^\d{6}$/.test(d.pin) ? d.pin : "", delivery, payment_method: method, phone: coupon ? phone : "" }) : "";
+  // The database works out the bill again whenever something that affects it changes.
+  useEffect(() => {
+    if (!ask) return;
+    let old = false;
+    const t = setTimeout(() => post<Quote>("/api/quote", JSON.parse(ask)).then((q) => { if (!old) { setQuote(q); setQuoted(ask); setProblem((p) => (p.startsWith("Prices:") ? "" : p)); } }, (e: Error) => { if (!old) setProblem(`Prices: ${e.message}`); }), 200);
+    return () => { old = true; clearTimeout(t); };
+  }, [ask, again]);
+  useEffect(() => { if (/^\d{6}$/.test(d.pin)) setPin(d.pin); }, [d.pin]);
+  useEffect(() => { if (!quote) return; if (!quote.express_available) setDelivery("standard"); if (!quote.cod_available && selling.online) setMethod("razorpay"); }, [quote, selling.online]);
+
+  if (busy === "done") return <p className="lead" role="status">Opening your order…</p>;
   if (done) return <><p className="lead">Thank you. We will reply on WhatsApp to confirm your order{sent && ` ${sent.ref}`}.</p><Link className="btn" href="/shop">Keep looking</Link></>;
   if (!ready) return <p className="muted">Opening your bag…</p>;
   if (!lines.length) return <><p className="lead">Your bag is empty, so there is nothing to order yet.</p><Link className="btn" href="/shop">Shop all pieces</Link></>;
@@ -24,12 +47,30 @@ export function CheckoutForm() {
     </div>
   );
 
-  const set = (k: keyof Delivery) => (e: { target: { value: string } }) => { setD({ ...d, [k]: e.target.value }); if (errors[k]) setErrors({ ...errors, [k]: undefined }); };
+  const set = (k: keyof Delivery) => (e: { target: { value: string } }) => { setTyped({ ...typed, [k]: e.target.value }); if (errors[k]) setErrors({ ...errors, [k]: undefined }); };
+  const fresh = quoted === ask ? quote : undefined;
+  const place = async () => {
+    if (busy || !fresh) return;
+    const body = { items, coupon: fresh.coupon ?? "", delivery, payment_method: method, address: d, note: d.note, expected: fresh.total_paise }, same = JSON.stringify(body);
+    // The same order keeps the same key, so a double tap or a retry can never place it twice.
+    if (attempt.current?.body !== same) attempt.current = { body: same, key: crypto.randomUUID() };
+    setBusy("Placing your order…"); setProblem("");
+    let o: Placed;
+    try { o = await post<Placed>("/api/order", { ...body, key: attempt.current.key }); }
+    catch (e) { setProblem((e as Error).message); setBusy(""); setAgain(again + 1); return; }
+    rememberOrder({ id: o.id, token: o.token, number: o.number });
+    let state = "paid";
+    // Whatever happens in the payment window, the order exists and its page can open the payment again.
+    if (!o.placed) { setBusy("Waiting for your payment…"); state = await pay(o.id, o.token, o.pay).catch(() => "closed"); }
+    setBusy("done"); if (state !== "closed") emptyBag();
+    router.replace(`/order/${o.id}?token=${o.token}${state === "waiting" ? "&waiting=1" : ""}`);
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const found = check(d); setErrors(found);
     const first = order.find((k) => found[k]);
     if (first) { document.getElementById(first)?.focus(); return; }
+    if (online) { void place(); return; }
     const ref = "KC-" + Array.from(crypto.getRandomValues(new Uint8Array(5)), (n) => "23456789ABCDEFGHJKMNPQRSTVWXYZ"[n % 30]).join("");
     const url = whatsappLink(orderMessage(ref, lines, d));
     setSent({ ref, url }); window.open(url, "_blank", "noopener,noreferrer"); window.scrollTo(0, 0);
@@ -37,24 +78,61 @@ export function CheckoutForm() {
   const aria = (k: keyof Delivery) => ({ id: k, name: k, "aria-invalid": !!errors[k], "aria-describedby": errors[k] ? `${k}-e` : undefined });
   const err = (k: keyof Delivery) => errors[k] && <p className="error" id={`${k}-e`}>{errors[k]}</p>;
   const field = (k: keyof Delivery, label: string, p: InputHTMLAttributes<HTMLInputElement>) => <div className="field"><label htmlFor={k}>{label}</label><input {...aria(k)} {...p} value={d[k]} onChange={set(k)} />{err(k)}</div>;
+  const radio = (name: string, on: boolean, pick: () => void, title: string, note: string, off = false) => <label className={off ? "pick off" : "pick"}><input type="radio" name={name} checked={on} disabled={off} onChange={pick} /><span>{title}<span className="muted">{note}</span></span></label>;
+  const problems = quote?.problems ?? [], payable = method === "cod" ? quote?.cod_available : selling.online;
 
   return (
     <form className="two" onSubmit={submit} noValidate>
-      <div className="fields">
-        {field("name", "Full name", { autoComplete: "name" })}
-        {field("phone", "Mobile number", { autoComplete: "tel", type: "tel", inputMode: "tel" })}
-        <div className="field wide"><label htmlFor="address">House, street and area</label><textarea {...aria("address")} rows={2} autoComplete="street-address" value={d.address} onChange={set("address")} />{err("address")}</div>
-        {field("city", "Town or city", { autoComplete: "address-level2" })}
-        {field("pin", "PIN code", { autoComplete: "postal-code", inputMode: "numeric", maxLength: 6 })}
-        <div className="field wide"><label htmlFor="state">State</label><select {...aria("state")} autoComplete="address-level1" value={d.state} onChange={set("state")}>{states.map((s) => <option key={s}>{s}</option>)}</select>{err("state")}</div>
-        <div className="field wide"><label htmlFor="note">Note for us (optional)</label><textarea id="note" name="note" rows={2} maxLength={400} value={d.note} onChange={set("note")} /></div>
+      <div className="stack">
+        <h2 className="step">Delivery address</h2>
+        <div className="fields">
+          {field("name", "Full name", { autoComplete: "name" })}
+          {field("phone", "Mobile number", { autoComplete: "tel", type: "tel", inputMode: "tel" })}
+          {online && <div className="wide">{field("email", "Email (optional)", { autoComplete: "email", type: "email" })}</div>}
+          <div className="field wide"><label htmlFor="address">House, street and area</label><textarea {...aria("address")} rows={2} maxLength={300} autoComplete="street-address" value={d.address} onChange={set("address")} />{err("address")}</div>
+          {field("city", "Town or city", { autoComplete: "address-level2" })}
+          {field("pin", "PIN code", { autoComplete: "postal-code", inputMode: "numeric", maxLength: 6 })}
+          <div className="field wide"><label htmlFor="state">State</label><select {...aria("state")} autoComplete="address-level1" value={d.state} onChange={set("state")}>{states.map((s) => <option key={s}>{s}</option>)}</select>{err("state")}</div>
+          <div className="field wide"><label htmlFor="note">Note for us (optional)</label><textarea id="note" name="note" rows={2} maxLength={400} value={d.note} onChange={set("note")} /></div>
+        </div>
+        {online && <>
+          {quote?.express_available && <fieldset className="picks"><legend>Delivery</legend>
+            {radio("delivery", delivery === "standard", () => setDelivery("standard"), "Standard", quote.standard_paise && !(quote.free_above_paise !== null && quote.subtotal_paise - quote.discount_paise >= quote.free_above_paise) ? money(quote.standard_paise) : "Free")}
+            {radio("delivery", delivery === "express", () => setDelivery("express"), "Express", money(quote.express_paise ?? 0))}
+          </fieldset>}
+          <fieldset className="picks"><legend>Payment</legend>
+            {selling.online && radio("method", method === "razorpay", () => setMethod("razorpay"), "Pay online", "UPI, cards, net banking and wallets, through Razorpay")}
+            {selling.cod && radio("method", method === "cod", () => setMethod("cod"), "Cash on delivery", quote && !quote.cod_available ? "Not available for this order or PIN code" : quote?.cod_fee_setting_paise ? `${money(quote.cod_fee_setting_paise)} extra` : "Pay when the parcel arrives", !!quote && !quote.cod_available)}
+          </fieldset>
+        </>}
       </div>
       <aside className="sum" aria-label="Your order">
         <ul>{lines.map((l) => <li key={l.slug + l.option} className="sum-row"><span>{l.qty} × {l.piece.name}{l.choice && `, ${l.choice}`}</span><span>{rupees(l.qty * l.price)}</span></li>)}</ul>
-        <p className="sum-row sum-total"><span>Total for pieces</span><strong>{rupees(total)}</strong></p>
-        <p className="muted">Your address goes to us in the WhatsApp message. This site does not store it. We reply with the delivery charge and how to pay.</p>
-        <button className="btn" type="submit">Write my order in WhatsApp</button>
-        <SampleNote show={lines.some((l) => l.piece.sample)} />
+        {!online ? <>
+          <p className="sum-row sum-total"><span>Total for pieces</span><strong>{rupees(total)}</strong></p>
+          <p className="muted">Your address goes to us in the WhatsApp message. This site does not store it. We reply with the delivery charge and how to pay.</p>
+          <button className="btn" type="submit">Write my order in WhatsApp</button>
+          {chat && <button type="button" className="textbtn" onClick={() => setChat(false)}>Order here instead</button>}
+        </> : <>
+          <div className="field"><label htmlFor="coupon">Coupon code</label>
+            {coupon ? <p className="sum-row"><span>{coupon}</span><button type="button" className="textbtn" aria-label={`Remove coupon ${coupon}`} onClick={() => setCoupon("")}>Remove</button></p>
+              : <div className="with-btn"><input id="coupon" value={code} maxLength={40} autoComplete="off" autoCapitalize="characters" onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (code.trim()) setCoupon(code.trim().toUpperCase()); } }} /><button type="button" className="btn btn-line" onClick={() => { if (code.trim()) { setCoupon(code.trim().toUpperCase()); setCode(""); } }}>Apply</button></div>}
+            {coupon && quote?.coupon_error && <p className="error" role="alert">{quote.coupon_error === "Sign in to use this code." ? "Enter your mobile number above to use this code." : quote.coupon_error}</p>}
+          </div>
+          <div className="bill" aria-busy={!fresh} aria-live="polite">{quote && <>
+            <p className="sum-row"><span>Pieces</span><span>{money(quote.subtotal_paise)}</span></p>
+            {quote.discount_paise > 0 && <p className="sum-row"><span>Discount</span><span>−{money(quote.discount_paise)}</span></p>}
+            <p className="sum-row"><span>Delivery</span><span>{quote.shipping_paise ? money(quote.shipping_paise) : "Free"}</span></p>
+            {quote.cod_fee_paise > 0 && <p className="sum-row"><span>Cash on delivery</span><span>{money(quote.cod_fee_paise)}</span></p>}
+            <p className="sum-row sum-total"><span>To pay</span><strong>{money(quote.total_paise)}</strong></p>
+            <p className="muted">Inclusive of all taxes. {arrives(quote.delivery.min_date, quote.delivery.max_date)}</p>
+          </>}</div>
+          {problems.map((p) => <p key={p.message} className="error" role="alert">{p.message} {p.code !== "pincode" && <Link href="/bag">Change your bag</Link>}</p>)}
+          {problem && <p className="error" role="alert">{problem.replace(/^Prices: /, "")} {problem.startsWith("Prices: ") && <button type="button" className="textbtn" onClick={() => setAgain(again + 1)}>Try again</button>}</p>}
+          <button className="btn" type="submit" disabled={!!busy || !fresh || !payable || problems.length > 0}>{busy || (!quote ? "Working out your total…" : method === "cod" ? "Place order" : `Pay ${money(quote.total_paise)}`)}</button>
+          <button type="button" className="textbtn" onClick={() => setChat(true)}>Order on WhatsApp instead</button>
+        </>}
+        <SampleNote show={sample} />
       </aside>
     </form>
   );

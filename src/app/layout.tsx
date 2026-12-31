@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import "@fontsource/marcellus/latin-400.css";
 import "@fontsource-variable/montserrat/wght.css";
 import "./globals.css";
+import { BagDrawer } from "@/components/bag-drawer";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { PiecesProvider } from "@/components/pieces-provider";
 import { shop } from "@/data/shop";
 import { getPieces } from "@/lib/pieces";
 
-const description = "Handcrafted jewellery and accessories in sapphire blue and silver: necklaces, earrings, rings, bangles, anklets and hairpins. Order on WhatsApp.";
+const description = "Handcrafted jewellery and accessories in sapphire blue and silver: necklaces, earrings, rings, bangles, anklets and hairpins.";
 export const metadata: Metadata = {
   metadataBase: new URL(shop.url),
   title: { default: "Kurinji Creations: handcrafted jewellery", template: "%s | Kurinji Creations" },
@@ -26,6 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <PiecesProvider pieces={await getPieces()}>
           <Header />
           <main id="main" tabIndex={-1}>{children}</main>
+          <BagDrawer />
         </PiecesProvider>
         <Footer />
       </body>

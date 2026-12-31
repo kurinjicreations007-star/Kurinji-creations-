@@ -5,13 +5,15 @@ import { notFound } from "next/navigation";
 import { BuyBox } from "@/components/buy-box";
 import { Gallery } from "@/components/gallery";
 import { PieceCard } from "@/components/piece-card";
+import { PinCheck } from "@/components/pin-check";
 import { Rating } from "@/components/price";
 import { SampleNote } from "@/components/sample-note";
 import { Seen } from "@/components/seen";
 import { Share } from "@/components/share";
-import { whatsappLink, type Piece } from "@/data/shop";
+import { rupees, whatsappLink, type Piece } from "@/data/shop";
 import { goesWith } from "@/lib/filter";
 import { getPiece, getPieces, getQuestions, getReviews } from "@/lib/pieces";
+import { getSelling } from "@/lib/selling";
 
 type Props = { params: Promise<{ slug: string }> };
 export const generateStaticParams = async () => (await getPieces()).map(({ slug }) => ({ slug }));
@@ -24,7 +26,8 @@ const Row = ({ id, title, list }: { id: string; title: string; list: Piece[] }) 
 export default async function PiecePage({ params }: Props) {
   const piece = await getPiece((await params).slug);
   if (!piece) notFound();
-  const [all, reviews, questions] = await Promise.all([getPieces(), getReviews(piece.id), getQuestions(piece.id)]);
+  const [all, reviews, questions, selling] = await Promise.all([getPieces(), getReviews(piece.id), getQuestions(piece.id), getSelling()]);
+  const online = selling.orders && !piece.sample;
   return (
     <div className="wrap page">
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/shop">Shop</Link><span aria-hidden="true">/</span><Link href={`/shop?type=${piece.type.slug}`}>{piece.type.name}</Link></nav>
@@ -34,11 +37,12 @@ export default async function PiecePage({ params }: Props) {
           <h1>{piece.name}</h1>
           {piece.rating && <a className="rating-link" href="#reviews"><Rating value={piece.rating} count={piece.ratings} /></a>}
           <BuyBox piece={piece} />
+          {online && selling.pins && piece.stock > 0 && <PinCheck cod={selling.cod} />}
           <p className="lead">{piece.summary}</p>
           {(piece.details.length > 0 || piece.facts.length > 0) && <h2>Details</h2>}
           {piece.details.length > 1 ? <ul className="details">{piece.details.map((d) => <li key={d}>{d}</li>)}</ul> : piece.details.map((d) => <p className="details" key={d}>{d}</p>)}
           {piece.facts.length > 0 && <dl className="facts">{piece.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-          <p className="muted">You pay after we confirm your order on WhatsApp. Delivery is charged separately. <a href={whatsappLink(`Hello Kurinji Creations, I have a question about the ${piece.name}.`)} target="_blank" rel="noopener noreferrer">Ask about this piece</a></p>
+          <p className="muted">{online ? (selling.delivery ? `Delivery is ${rupees(selling.delivery)}${selling.freeAbove !== null ? `, and free from ${rupees(selling.freeAbove)}` : ""}.` : "Delivery is free.") : "You pay after we confirm your order on WhatsApp. Delivery is charged separately."} <a href={whatsappLink(`Hello Kurinji Creations, I have a question about the ${piece.name}.`)} target="_blank" rel="noopener noreferrer">Ask about this piece</a></p>
           <Share name={piece.name} />
           <SampleNote show={piece.sample} />
         </div>

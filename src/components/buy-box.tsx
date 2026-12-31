@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { percentOff, priceFrom, pricesVary, rupees, whatsappLink, type Piece, type Variant } from "@/data/shop";
 import { addToBag } from "@/lib/store";
+import { openBag } from "./bag-drawer";
 import { Qty } from "./qty";
 import { SaveButton } from "./save-button";
 
@@ -11,7 +12,7 @@ const fits = (v: Variant, p: Pick) => (!p.colour || v.colour === p.colour) && (!
 
 export function BuyBox({ piece }: { piece: Piece }) {
   const { slug, name, variants, sizeLabel } = piece, only = variants.length === 1 ? variants[0] : undefined;
-  const [pick, setPick] = useState<Pick>({ colour: only?.colour, size: only?.size }), [qty, setQty] = useState(1), [msg, setMsg] = useState<"added" | "choose">();
+  const [pick, setPick] = useState<Pick>({ colour: only?.colour, size: only?.size }), [qty, setQty] = useState(1), [msg, setMsg] = useState(false);
   const groups = ([["colour", "Colour"], ["size", sizeLabel]] as const).map(([key, label]) => ({ key, label, values: [...new Set(variants.map((v) => v[key]).filter((v): v is string => !!v))] })).filter((g) => g.values.length);
   // Ready once every group that applies to the choice so far has a value.
   const matches = variants.filter((v) => fits(v, pick)), chosen = matches.length === 1 && groups.every((g) => !matches[0][g.key] || pick[g.key]) ? matches[0] : undefined;
@@ -21,12 +22,12 @@ export function BuyBox({ piece }: { piece: Piece }) {
     const next = { ...pick, [key]: value }, other = key === "colour" ? "size" : "colour";
     // A size that does not come in the new colour is let go, so the customer picks again.
     if (!variants.some((v) => v.stock > 0 && fits(v, next))) next[other] = undefined;
-    setPick(next); setQty(1); setMsg(undefined);
+    setPick(next); setQty(1); setMsg(false);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (variants.length && !chosen) { setMsg("choose"); document.querySelector<HTMLInputElement>(`input[name="${missing?.key}"]:not(:disabled)`)?.focus(); return; }
-    addToBag(slug, chosen?.id, qty); setMsg("added"); setQty(1);
+    if (variants.length && !chosen) { setMsg(true); document.querySelector<HTMLInputElement>(`input[name="${missing?.key}"]:not(:disabled)`)?.focus(); return; }
+    addToBag(slug, chosen?.id, qty); setMsg(false); setQty(1); openBag();
   };
   return (
     <form className="buy" onSubmit={submit}>
@@ -45,10 +46,7 @@ export function BuyBox({ piece }: { piece: Piece }) {
         ))}
         {(chosen || !variants.length) && stock <= piece.low && <p className="few">Only {stock} left</p>}
         <div className="buy-row"><Qty value={qty} onChange={setQty} max={stock} name={name} /><button className="btn" type="submit">Add to bag</button><SaveButton slug={slug} name={name} /></div>
-        <p id="buy-msg" role="status" className={msg === "choose" ? "error" : "added"}>
-          {msg === "added" && <>Added to bag. <Link href="/bag">View bag</Link></>}
-          {msg === "choose" && missing && `Choose a ${missing.label.replace(/ \(.*/, "").toLowerCase()} first.`}
-        </p>
+        <p id="buy-msg" role="status" className="error">{msg && missing && `Choose a ${missing.label.replace(/ \(.*/, "").toLowerCase()} first.`}</p>
       </>}
     </form>
   );
