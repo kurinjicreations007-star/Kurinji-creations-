@@ -5,7 +5,8 @@ export const shop = {
   /** Country code and number, digits only. Orders are sent here on WhatsApp. */
   whatsapp: "919345858353",
   instagram: "https://www.instagram.com/kurinji_creations_/",
-  url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
+  /** For link previews and the sitemap. Vercel supplies its own address unless NEXT_PUBLIC_SITE_URL is set. */
+  url: (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, ""),
 };
 
 export const categories = [
