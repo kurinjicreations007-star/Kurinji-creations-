@@ -27,32 +27,43 @@ test("a new price shows in the shop straight away", async ({ page }) => {
 
 test("sold out and hidden pieces cannot be ordered", async ({ page }) => {
   await page.goto("/piece/petal-anklet"); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByText("Added to bag.")).toBeVisible();
-  await signIn(page); await row(page, "Petal anklet").getByLabel("Sold out").click(); await expect(status(page)).toHaveText("Petal anklet is marked sold out.");
+  await signIn(page); await row(page, "Petal anklet").getByLabel("Stock of Petal anklet").fill("0"); await row(page, "Petal anklet").getByRole("button", { name: "Save", exact: true }).click(); await expect(status(page)).toHaveText("Petal anklet is sold out.");
   await page.goto("/piece/petal-anklet"); await expect(page.getByRole("button", { name: "Add to bag" })).toHaveCount(0);
   await page.goto("/bag"); await expect(page.getByText("A piece in your bag can no longer be ordered")).toBeVisible();
   await page.goto("/admin"); await row(page, "Petal anklet").getByLabel("In the shop").click(); await expect(status(page)).toHaveText("Petal anklet is hidden from the shop.");
   expect((await page.goto("/piece/petal-anklet"))!.status()).toBe(404);
 });
 
+test("a product from the earlier website can be switched on", async ({ page }) => {
+  await signIn(page); await page.getByLabel("Find a product").fill("older"); await expect(page.locator(".adm-list li")).toHaveCount(1); await row(page, "Test older ring").getByLabel("In the shop").click(); await expect(status(page)).toHaveText("Test older ring is in the shop.");
+  expect((await page.goto("/piece/test-older"))!.status()).toBe(200); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test older ring"); await expect(page.locator(".thumbs")).toHaveCount(0);
+});
+
+test("a sample stays a sample until it is unticked, then becomes a product for sale", async ({ page }) => {
+  await signIn(page); await page.getByRole("button", { name: "Edit Infinity bracelet" }).click(); await page.getByLabel(/^This is only a sample/).uncheck(); await page.getByLabel("How many you have").fill("3"); await page.getByRole("button", { name: "Save product" }).click(); await expect(status(page)).toHaveText("Infinity bracelet is saved.");
+  await page.goto("/piece/infinity-bracelet"); await expect(page.getByText("Only 3 left")).toBeVisible(); await expect(page.getByText("Sample catalogue")).toHaveCount(0);
+});
+
 test("add, edit, move and delete a product with photos", async ({ page }) => {
   await signIn(page); await page.getByRole("button", { name: "Add a product" }).click();
   await page.getByRole("button", { name: "Add to the shop" }).click(); await expect(page.getByText("Enter the product name.")).toBeVisible();
-  await page.getByLabel("Name", { exact: true }).fill("Moon toe ring"); await page.getByLabel("Price in rupees").fill("450"); await page.getByLabel("Type", { exact: true }).selectOption("rings");
+  await page.getByLabel("Name", { exact: true }).fill("Moon toe ring"); await page.getByLabel("Price in rupees").fill("450"); await page.getByLabel("Type", { exact: true }).selectOption({ label: "Rings" });
   await page.getByLabel("Photos").setInputFiles([photo, "public/brand/emblem.webp"]);
-  await page.getByLabel("Details, one on each line").fill("First line\nSecond line"); await page.getByLabel("Does the customer choose a size?").selectOption("other");
-  await page.getByLabel("What they choose").fill("Colour"); await page.getByLabel("Choices, separated by commas").fill("Blue, Silver, Blue");
+  await page.getByLabel("Details, one on each line").fill("First line\nSecond line"); await page.getByRole("button", { name: "Add a choice" }).click(); await page.getByRole("button", { name: "Add a choice" }).click();
+  await page.getByLabel("Colour of choice 1").fill("Blue"); await page.getByLabel("Stock of choice 1").fill("4"); await page.getByLabel("Colour of choice 2").fill("blue"); await page.getByRole("button", { name: "Add to the shop" }).click(); await expect(page.getByText("Two choices are the same.")).toBeVisible();
+  await page.getByLabel("Colour of choice 2").fill("Silver"); await page.getByLabel("Own price of choice 2").fill("500"); await page.getByLabel("Price before discount").fill("600"); await page.getByRole("checkbox", { name: "Gift" }).check();
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.getByRole("button", { name: "Add to the shop" }).click(); await expect(status(page)).toHaveText("Moon toe ring is in the shop.");
   await expect(page.locator(".adm-list li").first()).toContainText("Moon toe ring");
 
-  await page.goto("/piece/moon-toe-ring"); await expect(page.getByText("₹450")).toBeVisible(); await expect(page.getByRole("radio")).toHaveCount(2); await expect(page.getByText("Sample catalogue")).toHaveCount(0);
+  await page.goto("/piece/moon-toe-ring"); await expect(page.getByText("From ₹450")).toBeVisible(); await expect(page.getByRole("radio")).toHaveCount(2); await expect(page.getByText("Sample catalogue")).toHaveCount(0);
   await expect.poll(() => page.getByAltText("Moon toe ring", { exact: true }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   await page.goto("/"); await expect(page.getByRole("heading", { name: "Moon toe ring" })).toBeVisible();
 
   await page.goto("/admin"); await page.getByRole("button", { name: "Edit Moon toe ring" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Moon ring"); await page.getByRole("button", { name: "Remove photo 2" }).click(); await page.getByRole("button", { name: "Save product" }).click();
-  await expect(status(page)).toHaveText("Moon ring is saved."); await page.getByRole("button", { name: "Show Lotus jhumkas first" }).click(); await expect(status(page)).toContainText("Lotus jhumkas is now first");
-  await page.goto("/piece/moon-toe-ring"); await expect(page.getByRole("heading", { name: "Moon ring", level: 1 })).toBeVisible(); await expect(page.locator(".thumbs")).toHaveCount(0);
+  await page.getByLabel("Name", { exact: true }).fill("Moon ring"); await page.getByLabel("Stock of choice 1").fill("9"); await page.getByRole("button", { name: "Remove choice 2" }).click(); await page.getByRole("button", { name: "Remove photo 2" }).click(); await page.getByRole("button", { name: "Save product" }).click();
+  await expect(status(page)).toHaveText("Moon ring is saved."); await expect(row(page, "Moon ring")).toContainText("Stock 9 in 1 choice"); await page.getByRole("button", { name: "Show Lotus jhumkas first" }).click(); await expect(status(page)).toContainText("Lotus jhumkas is now first");
+  await page.goto("/piece/moon-toe-ring"); await expect(page.getByRole("heading", { name: "Moon ring", level: 1 })).toBeVisible(); await expect(page.locator(".thumbs")).toHaveCount(0); await expect(page.getByRole("radio")).toHaveCount(1);
 
   await page.goto("/admin"); page.on("dialog", (d) => d.accept()); await page.getByRole("button", { name: "Delete Moon ring" }).click(); await expect(status(page)).toHaveText("Moon ring is deleted.");
   expect((await page.goto("/piece/moon-toe-ring"))!.status()).toBe(404);

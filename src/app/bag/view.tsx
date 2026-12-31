@@ -19,9 +19,10 @@ export function BagView() {
           <Link href={`/piece/${l.slug}`} className="line-pic" tabIndex={-1} aria-hidden="true"><Image src={l.piece.images[0].src} alt="" fill sizes="7rem" /></Link>
           <div>
             <h2><Link href={`/piece/${l.slug}`}>{l.piece.name}</Link></h2>
-            {l.option && <p className="muted">{l.piece.options?.label}: {l.option}</p>}
-            <p className="price">{rupees(l.piece.price * l.qty)}</p>
-            <div className="line-tools"><Qty value={l.qty} name={l.piece.name} onChange={(n) => setQty(l, n)} /><button type="button" className="textbtn" onClick={() => setQty(l, 0)} aria-label={`Remove ${l.piece.name}`}>Remove</button></div>
+            {l.choice && <p className="muted">{l.choice}</p>}
+            <p className="price">{rupees(l.price * l.qty)}</p>
+            {l.qty >= l.stock && l.stock <= l.piece.low && <p className="muted">Only {l.stock} left</p>}
+            <div className="line-tools"><Qty max={l.stock} value={l.qty} name={l.piece.name} onChange={(n) => setQty(l, n)} /><button type="button" className="textbtn" onClick={() => setQty(l, 0)} aria-label={`Remove ${l.piece.name}`}>Remove</button></div>
           </div>
         </li>
       ))}</ul>

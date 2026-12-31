@@ -1,16 +1,12 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { rupees, shop } from "../src/data/shop";
-import { existsSync } from "node:fs";
-import pieces from "./pieces.json";
 
-const pages = ["/", "/shop", "/shop?type=rings&sort=low", "/piece/twin-strand-ring", "/bag", "/checkout", "/saved", "/made-to-order", "/help", "/admin", "/piece/nothing-here"];
-const ring = pieces.find((p) => p.slug === "twin-strand-ring")!;
+const pages = ["/", "/shop", "/shop?type=rings&sort=low", "/shop?q=lotvs&colour=Blue", "/shop?q=nothinglikethis", "/piece/test-cuff", "/piece/test-watch", "/piece/twin-strand-ring", "/bag", "/checkout", "/saved", "/made-to-order", "/help", "/admin", "/piece/nothing-here"];
+const ring = { price: 990 };
 const addRing = async (page: Page, size = "14") => { await page.goto("/piece/twin-strand-ring"); await page.getByRole("radio", { name: size }).check(); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByText("Added to bag.")).toBeVisible(); };
 /** wa.me is never contacted: the address is read and the request is stopped. */
 const catchWhatsapp = async (page: Page) => { await page.context().route("https://wa.me/**", (r) => r.fulfill({ body: "stopped" })); return page.context().waitForEvent("request", (r) => r.url().startsWith("https://wa.me/")).then((r) => new URL(r.url())); };
-
-test("the sample pictures exist", () => { for (const i of pieces.flatMap((p) => p.images)) expect(existsSync(`public${i.src}`), i.src).toBe(true); });
 
 for (const url of pages) test(`${url} is accessible, fits the screen and has no errors`, async ({ page }) => {
   const errors: string[] = [];
@@ -51,17 +47,69 @@ test("same ring in two sizes stays as two lines, and removing works", async ({ p
 
 test("a changed or broken bag in the browser cannot change prices or crash the page", async ({ page }) => {
   await page.goto("/"); await page.evaluate(() => localStorage.setItem("kurinji-v1", JSON.stringify({ bag: [{ slug: "twin-strand-ring", option: "14", qty: 9999, price: 1 }, { slug: "gone", qty: 1 }, { slug: "twin-strand-ring", option: "99", qty: 1 }, null], saved: ["gone", 5] })));
-  await page.goto("/bag"); await expect(page.locator(".lines li")).toHaveCount(1); await expect(page.getByLabel("Order total")).toContainText(rupees(ring.price * 10));
+  await page.goto("/bag"); await expect(page.locator(".lines li")).toHaveCount(1); await expect(page.getByLabel("Order total")).toContainText(rupees(ring.price * 5));
   await expect(page.getByText("2 pieces in your bag can no longer be ordered")).toBeVisible(); await page.getByRole("button", { name: "OK" }).click(); await expect(page.getByText("can no longer be ordered")).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem("kurinji-v1", "{broken")); await page.reload(); await expect(page.getByText("Your bag is empty.")).toBeVisible();
 });
 
 test("shop filters, sorts and saves", async ({ page }) => {
   await page.goto("/shop"); await page.getByRole("navigation", { name: "Type of piece" }).getByRole("link", { name: "Rings", exact: true }).click();
-  await expect(page.locator(".card")).toHaveCount(pieces.filter((p) => p.category === "rings").length);
+  await expect(page.locator(".card")).toHaveCount(3);
   await page.getByLabel("Sort by").selectOption("low"); await expect(page).toHaveURL(/type=rings&sort=low/);
   await expect(page.locator(".card h3").first()).toHaveText("Twin strand ring");
+  await page.getByRole("button", { name: "Filter" }).click(); await page.getByRole("checkbox", { name: /^Silver/ }).click(); await expect(page.locator(".card")).toHaveCount(1); await expect(page).toHaveURL(/colour=Silver/);
+  await page.reload(); await expect(page.locator(".card h3")).toHaveText("Blue line band");
+  await page.getByRole("button", { name: "Remove Silver" }).click(); await expect(page.locator(".card")).toHaveCount(3);
+  await page.getByRole("button", { name: "Filter" }).click(); await page.getByLabel("Lowest price").fill("1,500"); await page.getByRole("button", { name: "Set price" }).click(); await expect(page.locator(".card")).toHaveCount(2);
+  await page.getByRole("button", { name: "Clear filters" }).click(); await expect(page.locator(".card")).toHaveCount(3);
   await page.getByRole("button", { name: "Save Twin strand ring" }).click(); await page.goto("/saved"); await expect(page.locator(".card")).toHaveCount(1);
+});
+
+test("search suggests while typing, forgives a wrong letter and remembers", async ({ page }) => {
+  await page.goto("/"); await page.getByRole("button", { name: "Search", exact: true }).click(); const box = page.getByRole("dialog", { name: "Search the shop" });
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
+  await box.getByRole("searchbox").fill("lotus pendamt"); await expect(box.getByRole("link").first()).toContainText("Lotus pendant");
+  await page.keyboard.press("Enter"); await expect(page).toHaveURL(/q=lotus(\+|%20)pendamt/); await expect(page.locator(".card h3").first()).toHaveText("Lotus pendant"); await expect(box).toBeHidden();
+  await page.getByRole("button", { name: "Search", exact: true }).click(); await expect(box.getByRole("link", { name: "lotus pendamt" })).toBeVisible();
+  await box.getByRole("searchbox").fill("zzzzzz"); await expect(box.getByText("Nothing matches")).toBeVisible();
+  await page.keyboard.press("Escape"); await expect(box).toBeHidden();
+});
+
+test("the shop menu opens, closes with Escape and leads to an occasion", async ({ page }) => {
+  await page.goto("/help"); const button = page.getByRole("button", { name: "Types and occasions" }); await button.click();
+  await expect(page.locator("#shop-menu").getByRole("link", { name: "Rings", exact: true })).toBeVisible(); await page.keyboard.press("Escape"); await expect(page.locator("#shop-menu")).toBeHidden(); await expect(button).toBeFocused();
+  await button.click(); await page.locator("#shop-menu").getByRole("link", { name: "Wedding" }).click(); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wedding pieces"); await expect(page.locator("#shop-menu")).toBeHidden();
+});
+
+test("each colour and size has its own price and stock", async ({ page }) => {
+  await page.goto("/piece/test-cuff"); const buy = page.locator(".buy");
+  await expect(buy).toContainText("From ₹1,500"); await expect(buy).toContainText("25% off"); await expect(page.getByText("Lovely weight")).toBeVisible(); await expect(page.getByText("Yes, at the side.")).toBeVisible(); await expect(page.getByText("Not answered yet?")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByText("Choose a colour first.")).toBeVisible();
+  await page.getByRole("radio", { name: "Red" }).check(); await page.getByRole("radio", { name: "S", exact: true }).check(); await expect(buy).toContainText("Only 2 left");
+  await page.getByRole("button", { name: "One more" }).click(); await expect(page.getByRole("button", { name: "One more" })).toBeDisabled();
+  await page.getByRole("radio", { name: "Green" }).check(); await expect(page.getByRole("radio", { name: /^S ?, sold out/ })).toBeDisabled(); await expect(page.getByRole("radio", { name: /^S ?, sold out/ })).not.toBeChecked();
+  await page.getByRole("radio", { name: "M", exact: true }).check(); await expect(buy).toContainText("₹1,800"); await page.getByRole("button", { name: "Add to bag" }).click();
+  await page.goto("/bag"); await expect(page.getByText("Colour: Green, Cuff size: M")).toBeVisible(); await expect(page.getByLabel("Order total")).toContainText("₹1,800");
+});
+
+test("a sold-out piece cannot be added, pictures enlarge, and recent looks appear", async ({ page }) => {
+  await page.goto("/piece/test-watch"); await expect(page.getByText("Ask us to tell you when it is back")).toBeVisible(); await expect(page.getByRole("button", { name: "Add to bag" })).toHaveCount(0);
+  await page.goto("/piece/lotus-pendant"); await expect(page.getByRole("region", { name: "You looked at" }).getByText("Test watch")).toBeVisible();
+  await page.getByRole("button", { name: /^Enlarge/ }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeVisible(); await page.getByRole("button", { name: "Close enlarged picture" }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeHidden();
+  await expect(page.getByRole("region", { name: "Goes well with" }).locator(".card")).toHaveCount(4);
+});
+
+test("the old website, visitors and customers cannot see, sell or change what they should not", async ({ request }) => {
+  const db = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, rpc = (name: string, data: object, token = key) => request.post(`${db}/rest/v1/rpc/${name}`, { headers: { apikey: key, authorization: `Bearer ${token}` }, data });
+  const old = await (await rpc("search_products", { f: {} })).json(); expect(old.items.map((i: { slug: string }) => i.slug).sort()).toEqual(["test-cuff", "test-watch"]);
+  const rows = await (await request.get(`${db}/rest/v1/products?select=slug,is_sample`, { headers: { apikey: key } })).json(); expect(rows.filter((r: { is_sample: boolean }) => r.is_sample)).toEqual([]);
+  const product = { name: "Hacked", price_paise: 100, images: [{ src: "/x" }], stock: 1, was: 0, variants: [] };
+  expect((await rpc("save_product", { p_id: null, p: product })).ok()).toBe(false);
+  const { access_token } = await (await request.post(`${db}/auth/v1/token?grant_type=password`, { headers: { apikey: key }, data: { email: "shopper@demo.test", password: "demo-password-1" } })).json();
+  const id = (await (await rpc("shop_catalogue", {})).json())[0].id;
+  for (const p_id of [null, id]) expect((await rpc("save_product", { p_id, p: product }, access_token)).status()).toBe(403);
+  // A sample cannot be bought even by a request made by hand.
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY!, priced = await (await rpc("price_cart", { p: { items: [{ product_id: id, quantity: 1 }] } }, service)).json(); expect(priced).toMatchObject({ count: 0, total_paise: 0 }); expect(priced.problems).toHaveLength(1);
 });
 
 test("a made-to-order request opens WhatsApp", async ({ page }) => {
