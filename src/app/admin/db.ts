@@ -1,6 +1,5 @@
 "use client";
 import { createClient } from "@supabase/supabase-js";
-import { columns, type Row } from "@/lib/rows";
 import { photoBucket, supabaseKey, supabaseUrl } from "@/lib/supabase";
 
 export const db = createClient(supabaseUrl, supabaseKey, { auth: { storageKey: "kurinji-admin" } });
@@ -11,33 +10,50 @@ export function explain(e: { message?: string; code?: string } | null | undefine
   const m = e?.message ?? "";
   if (e?.code === "42501" || /row-level security|JWT|not authenticated/i.test(m)) return "Your sign-in has ended or has no admin access. Sign out, then sign in again.";
   if (/fetch|network|load failed/i.test(m)) return "No connection to the database. Check your internet and try again.";
+  if (e?.code === "23505") return "Two choices are the same. Give each one a different colour or size.";
   return `That did not save. ${m}`;
 }
-export async function listRows() {
-  const { data, error } = await db.from("shop_pieces").select(columns).order("position").order("slug");
-  if (error) throw error;
-  return data as Row[];
+type VariantRow = { id: string; colour: string | null; size: string | null; price_paise: number | null; stock_quantity: number; sort_order: number };
+export type Row = {
+  id: string; slug: string; name: string; category_id: string | null; short_description: string | null; description: string | null; price_paise: number; compare_at_price_paise: number | null;
+  stock_quantity: number; low_stock_threshold: number; colour: string | null; material: string | null; dimensions: string | null; weight_grams: number | null; care_instructions: string | null; video_url: string | null;
+  audience: string; occasions: string[]; tags: string[]; size_label: string | null; is_sample: boolean; is_active: boolean; approval_status: string; position: number;
+  product_images: { image_url: string; alt_text: string | null; sort_order: number }[]; product_variants: VariantRow[];
+};
+export type Category = { id: string; name: string; parent_id: string | null };
+const columns = "id,slug,name,category_id,short_description,description,price_paise,compare_at_price_paise,stock_quantity,low_stock_threshold,colour,material,dimensions,weight_grams,care_instructions,video_url,audience,occasions,tags,size_label,is_sample,is_active,approval_status,position,product_images(image_url,alt_text,sort_order),product_variants(id,colour,size,price_paise,stock_quantity,sort_order)";
+
+/** Samples are never switched on in the database, so nothing can sell them; showing one is a separate mark. */
+export const isShown = (r: Row) => r.approval_status === "approved" && (r.is_active || r.is_sample) && r.product_images.length > 0;
+export const showing = (r: Row, on: boolean) => (r.is_sample ? { approval_status: on ? "approved" : "draft" } : { is_active: on, approval_status: "approved" });
+
+export async function listAll() {
+  const [products, cats] = await Promise.all([db.from("products").select(columns).order("position").order("created_at", { ascending: false }).order("id"), db.from("product_categories").select("id,name,parent_id").order("sort_order").order("name")]);
+  if (products.error ?? cats.error) throw products.error ?? cats.error;
+  const rows = products.data as Row[];
+  for (const r of rows) { r.product_images.sort((a, b) => a.sort_order - b.sort_order); r.product_variants.sort((a, b) => a.sort_order - b.sort_order); }
+  return { rows, categories: cats.data as Category[] };
 }
 /** Writes only count if a row came back: without admin access the database silently changes nothing. */
-export async function updateRow(slug: string, change: Partial<Row>) {
-  const { data, error } = await db.from("shop_pieces").update({ ...change, updated_at: new Date().toISOString() }).eq("slug", slug).select(columns);
+export async function updateRow(id: string, change: Partial<Row>) {
+  const { data, error } = await db.from("products").update(change).eq("id", id).select("id");
   if (error) throw error;
   if (!data.length) throw { code: "42501" };
-  return data[0] as Row;
 }
-export async function insertRow(row: Row) {
-  for (let n = 1; ; n++) {
-    const slug = n === 1 ? row.slug : `${row.slug}-${n}`;
-    const { data, error } = await db.from("shop_pieces").insert({ ...row, slug }).select(columns).single();
-    if (!error) return data as Row;
-    if (error.code !== "23505" || n > 20) throw error;
-  }
+/** Moves stock by the difference and records it in the stock history. */
+export async function changeStock(row: Row, to: number) {
+  const { error } = await db.rpc("adjust_stock", { p_product: row.id, p_variant: null, p_delta: to - row.stock_quantity, p_reason: "Edited in admin" });
+  if (error) throw error;
+}
+export async function saveProduct(id: string | null, product: Record<string, unknown>) {
+  const { error } = await db.rpc("save_product", { p_id: id, p: product });
+  if (error) throw error;
 }
 export async function deleteRow(row: Row) {
-  const { data, error } = await db.from("shop_pieces").delete().eq("slug", row.slug).select("slug");
+  const { data, error } = await db.from("products").delete().eq("id", row.id).select("id");
   if (error) throw error;
   if (!data.length) throw { code: "42501" };
-  await removePhotos(row.images.map((i) => i.src));
+  await removePhotos(row.product_images.map((i) => i.image_url));
 }
 /** Shrinks the photo first, which also drops the place it was taken. */
 export async function uploadPhoto(file: File) {

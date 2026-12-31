@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { categories, shop, whatsappLink } from "@/data/shop";
+import { shop, typesOf, whatsappLink } from "@/data/shop";
+import { getPieces } from "@/lib/pieces";
 import { Strand } from "./strand";
 
-export function Footer() {
+export async function Footer() {
   return (
     <footer className="foot">
       <Strand />
@@ -11,7 +12,7 @@ export function Footer() {
         <Image src="/brand/logo.webp" alt="Kurinji Creations, handcrafted jewellery" width={765} height={870} className="foot-logo" />
         <nav aria-label="Shop by type">
           <h2>Shop</h2>
-          <ul>{categories.map((c) => <li key={c.slug}><Link href={`/shop?type=${c.slug}`}>{c.name}</Link></li>)}</ul>
+          <ul>{typesOf(await getPieces()).map((c) => <li key={c.slug}><Link href={`/shop?type=${c.slug}`}>{c.name}</Link></li>)}</ul>
         </nav>
         <nav aria-label="Help and contact">
           <h2>Talk to us</h2>

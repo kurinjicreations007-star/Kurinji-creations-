@@ -50,7 +50,7 @@ export function CheckoutForm() {
         <div className="field wide"><label htmlFor="note">Note for us (optional)</label><textarea id="note" name="note" rows={2} maxLength={400} value={d.note} onChange={set("note")} /></div>
       </div>
       <aside className="sum" aria-label="Your order">
-        <ul>{lines.map((l) => <li key={l.slug + l.option} className="sum-row"><span>{l.qty} × {l.piece.name}{l.option && `, ${l.option}`}</span><span>{rupees(l.qty * l.piece.price)}</span></li>)}</ul>
+        <ul>{lines.map((l) => <li key={l.slug + l.option} className="sum-row"><span>{l.qty} × {l.piece.name}{l.choice && `, ${l.choice}`}</span><span>{rupees(l.qty * l.price)}</span></li>)}</ul>
         <p className="sum-row sum-total"><span>Total for pieces</span><strong>{rupees(total)}</strong></p>
         <p className="muted">Your address goes to us in the WhatsApp message. This site does not store it. We reply with the delivery charge and how to pay.</p>
         <button className="btn" type="submit">Write my order in WhatsApp</button>

@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
-# Builds the site against the stand-in database, then runs every browser test. The live database is never touched.
+# Starts a local copy of the database from nothing, builds the site against it, then runs every test. The live database is never touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export NEXT_PUBLIC_SUPABASE_URL=${TEST_SUPABASE_URL:-http://127.0.0.1:54399} NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${TEST_SUPABASE_KEY:-test}
-pids=(); trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
-[ -n "${TEST_SUPABASE_URL:-}" ] || { node tests/fake-supabase.mjs & pids+=($!); sleep .5; }
+S=${KC_STACK_DIR:-/opt/kc-stack}; site=""
+stop() {
+  [ -z "$site" ] || kill "$site" 2>/dev/null || true
+  for f in "$S"/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; done
+  as=(); [ "$(id -u)" = 0 ] && as=(setpriv --reuid=postgres --regid=postgres --clear-groups)
+  "${as[@]}" "${PGBIN:-/usr/lib/postgresql/16/bin}/pg_ctl" -D "$S/pg" -m fast stop >/dev/null 2>&1 || true
+}
+trap stop EXIT
+scripts/local-stack/start.sh
+set -a; . "$S/env.local"; set +a
+node tests/seed.mjs
 rm -rf .next/cache/fetch-cache
+# The search and filter tests need no site, so they run while it builds.
+npx playwright test --trace off --project=lib --output=test-results/lib & lib=$!
 npx next build
-node_modules/.bin/next start -p 3000 & pids+=($!)
+wait "$lib"
+node_modules/.bin/next start -p 3000 & site=$!
 for _ in $(seq 40); do curl -sf -o /dev/null http://localhost:3000 && break; sleep .25; done
-npx playwright test --trace off "$@"
+npx playwright test --trace off --project=shop --project=admin "$@"

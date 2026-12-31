@@ -17,12 +17,12 @@ export function check(d: Delivery): Partial<Record<keyof Delivery, string>> {
   return e;
 }
 
-type OrderLine = { qty: number; option?: string; piece: { name: string; price: number; options?: { label: string } } };
+type OrderLine = { qty: number; price: number; choice: string; piece: { name: string } };
 export function orderMessage(ref: string, lines: OrderLine[], d: Delivery) {
-  const total = lines.reduce((n, l) => n + l.qty * l.piece.price, 0);
+  const total = lines.reduce((n, l) => n + l.qty * l.price, 0);
   return [
     `Hello Kurinji Creations, I would like to order.`, `Reference: ${ref}`, "",
-    ...lines.map((l) => `${l.qty} x ${l.piece.name}${l.option ? ` (${l.piece.options?.label}: ${l.option})` : ""}, ${rupees(l.qty * l.piece.price)}`),
+    ...lines.map((l) => `${l.qty} x ${l.piece.name}${l.choice && ` (${l.choice})`}, ${rupees(l.qty * l.price)}`),
     `Total for pieces: ${rupees(total)}`, "",
     "Deliver to:", d.name.trim(), d.address.trim(), `${d.city.trim()}, ${d.state} ${d.pin.trim()}`, `Phone: ${phoneDigits(d.phone)}`,
     ...(d.note.trim() ? ["", `Note: ${d.note.trim()}`] : []),

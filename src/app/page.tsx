@@ -3,14 +3,24 @@ import Link from "next/link";
 import { PieceCard } from "@/components/piece-card";
 import { SampleNote } from "@/components/sample-note";
 import { Strand } from "@/components/strand";
-import { categories, rupees } from "@/data/shop";
+import { Price } from "@/components/price";
+import { occasions, typesOf, type Piece } from "@/data/shop";
 import { getPieces } from "@/lib/pieces";
 
 const metal = (d: string) => <><path className="m1" d={d} /><path className="m2" d={d} /><path className="m3" d={d} /></>;
 
+const Row = ({ id, title, list, all }: { id: string; title: string; list: Piece[]; all: string }) => list.length > 1 && (
+  <section className="wrap section" aria-labelledby={id}>
+    <div className="section-head"><h2 id={id}>{title}</h2><Link href={all}>See all<span className="sr"> in {title.toLowerCase()}</span></Link></div>
+    <div className="grid">{list.slice(0, 4).map((p) => <PieceCard key={p.slug} piece={p} />)}</div>
+  </section>
+);
+
 export default async function Home() {
   const pieces = await getPieces();
-  const [first, ...rest] = pieces;
+  const [first, ...rest] = pieces, month = Date.now() - 45 * 864e5;
+  const fresh = rest.filter((p) => !p.sample && Date.parse(p.created) > month).sort((a, b) => b.created.localeCompare(a.created)), best = pieces.filter((p) => p.sold > 0).sort((a, b) => b.sold - a.sold);
+  const suits = occasions.filter((o) => pieces.some((p) => p.occasions.includes(o)));
   return (
     <>
       <section className="hero">
@@ -32,11 +42,14 @@ export default async function Home() {
           <div className="feature-text">
             <h2 id="feature-h">{first.name}</h2>
             <p>{first.summary}</p>
-            <p className="price">{rupees(first.price)}</p>
+            <Price piece={first} />
             <Link className="btn" href={`/piece/${first.slug}`}>See the {first.name.toLowerCase()}</Link>
           </div>
         </section>
       )}
+
+      <Row id="new-h" title="New in" list={fresh} all="/shop?sort=new" />
+      <Row id="best-h" title="Most bought" list={best} all="/shop?sort=popular" />
 
       {rest.length > 0 && <section className="wrap section" aria-labelledby="more-h">
         <div className="section-head"><h2 id="more-h">More pieces</h2><Link href="/shop">See all {pieces.length}</Link></div>
@@ -48,11 +61,12 @@ export default async function Home() {
       <section className="wrap section types" aria-labelledby="types-h">
         <h2 id="types-h">Shop by type</h2>
         <ul>
-          {categories.map((c) => {
-            const pic = pieces.find((p) => p.category === c.slug)?.images[0];
+          {typesOf(pieces).map((c) => {
+            const pic = pieces.find((p) => p.type.slug === c.slug)?.images[0];
             return <li key={c.slug}><Link href={`/shop?type=${c.slug}`}>{pic && <span className="type-pic"><Image src={pic.src} alt="" fill sizes="6rem" /></span>}<span>{c.name}</span></Link></li>;
           })}
         </ul>
+        {suits.length > 0 && <p className="suits">Or choose for {suits.map((o, i) => <span key={o}>{i > 0 && (i === suits.length - 1 ? " or " : ", ")}<Link href={`/shop?occasion=${o}`}>{{ Everyday: "every day", Festive: "a festival", Wedding: "a wedding", Gift: "a gift" }[o]}</Link></span>)}.</p>}
       </section>
 
       <Strand />
