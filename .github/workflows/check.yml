@@ -1,0 +1,29 @@
+# Runs every test on each change, against a database made from nothing. It has no keys and cannot reach the live shop.
+name: Check
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      KC_STACK_DIR: /tmp/kc-stack
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx playwright install chromium
+      - run: npm test

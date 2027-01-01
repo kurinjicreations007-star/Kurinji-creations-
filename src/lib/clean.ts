@@ -1,0 +1,2 @@
+/** Takes out anything that could point to a person: private links, addresses, ids and long numbers. */
+export const clean = (v: unknown, max: number) => String(v ?? "").replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, "(email)").replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "(id)").replace(/\?[^\s"')]*/g, "").replace(/eyJ[\w.-]+/g, "(key)").replace(/\+?\d[\d ]{7,}\d/g, "(number)").replace(/\s+/g, " ").trim().slice(0, max);

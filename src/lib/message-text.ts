@@ -10,6 +10,7 @@ const link = (o: OrderInfo) => `${shop.url}/order/${o.id}?token=${o.token}`;
 export function emailWords({ kind, data, order: o }: Message): { subject: string; lines: string[]; rows?: [string, string][]; button?: [string, string] } | null {
   const see: [string, string] | undefined = o ? ["See your order", link(o)] : undefined;
   if (kind === "back") return { subject: `${data.name} is back in stock`, lines: [`You asked us to tell you when ${data.name}${data.choice ? ` (${data.choice})` : ""} is back. It is in stock now.`, "We have only a few of each piece, and we cannot hold one for you. This is the only email we send about it."], button: ["See the piece", `${shop.url}/piece/${data.slug}${data.variant ? `?choice=${data.variant}` : ""}`] };
+  if (kind === "shop_problem") return { subject: "Something went wrong on the shop", lines: ["A page or an order on your shop failed today. Open Shop health in the admin to see what happened.", "You get at most one of these emails a day."], button: ["Open the admin", `${shop.url}/admin`] };
   if (!o) return null;
   const hello = `Hello ${first(o)},`;
   switch (kind) {

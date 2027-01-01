@@ -1,5 +1,6 @@
 import { check, phoneDigits, type Delivery } from "@/lib/order";
 import { canWhatsapp, tellPeople } from "@/lib/messages";
+import { later } from "@/lib/problems";
 import { refreshPieces } from "@/lib/refresh";
 import { canPayOnline, createPayment, payDetails } from "@/lib/razorpay";
 import { admin, bagItems, body, handle, HttpError, json, limit, rpc, str, userOf } from "@/lib/server";
@@ -32,7 +33,7 @@ export const POST = handle(async (req) => {
       ref = await createPayment(o);
       await admin(`store_orders?id=eq.${o.id}`, { method: "PATCH", body: { razorpay_order_id: ref } });
     } catch (e) {
-      console.error(e);
+      later("/api/order", e);
       await rpc("release_unpaid_order", { p_order: o.id, p_note: "The payment page could not be opened" });
       throw new HttpError(502, "The payment page could not be opened. You have not been charged. Please try again.");
     }

@@ -10,7 +10,7 @@ export default function MadeToOrder() {
         <p className="lead">Tell us about the piece you want. You can add photos of an outfit or a design once WhatsApp opens.</p>
         <RequestForm />
       </div>
-      <Image src="/brand/emblem.webp" alt="" width={459} height={300} className="made-emblem" />
+      <Image src="/brand/emblem.webp" alt="" width={459} height={300} sizes="20rem" className="made-emblem" />
     </div>
   );
 }

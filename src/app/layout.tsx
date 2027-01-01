@@ -2,12 +2,14 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "@fontsource/marcellus/latin-400.css";
 import "@fontsource-variable/montserrat/wght.css";
+import "./fonts/rupee.css";
 import "./globals.css";
 import { AccountSync } from "@/components/account-sync";
 import { BagDrawer } from "@/components/bag-drawer";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { Tracking } from "@/components/tracking";
+import { Trouble } from "@/components/trouble";
 import { Visit } from "@/components/visit";
 import { PiecesProvider } from "@/components/pieces-provider";
 import { shop } from "@/data/shop";
@@ -37,6 +39,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <BagDrawer />
           <AccountSync />
           <Visit />
+          <Trouble />
         </PiecesProvider>
         <Footer stats={!!(tracking.ga4 || tracking.pixel)} />
         {(tracking.ga4 || tracking.pixel) && <Tracking {...tracking} />}

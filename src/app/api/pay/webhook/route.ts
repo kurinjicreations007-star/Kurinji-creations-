@@ -1,5 +1,6 @@
 import { tellPeople } from "@/lib/messages";
 import { confirmPayment, noteFailure, signed, type Payment } from "@/lib/razorpay";
+import { later } from "@/lib/problems";
 import { admin, isId, json, rpc } from "@/lib/server";
 
 /** Razorpay calls this even if the customer closes the browser. A 5xx answer makes it try again, and every step is safe to repeat. */
@@ -22,5 +23,5 @@ export async function POST(req: Request) {
     else if (event === "payment.captured" || event === "order.paid") await confirmPayment(o, p, null);
     tellPeople();
     return json({ received: true });
-  } catch (e) { console.error(e); return json({ error: "Not processed." }, 500); }
+  } catch (e) { later("/api/pay/webhook", e); return json({ error: "Not processed." }, 500); }
 }

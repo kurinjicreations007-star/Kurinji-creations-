@@ -35,7 +35,7 @@ export default async function Home() {
         <div className="hero-stage">
           <svg className="thread thread-blue" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">{metal("M0 150C180 200 330 22 600 22")}{metal("M0 96C200 180 380 22 600 22")}</svg>
           <svg className="thread thread-silver" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">{metal("M600 150C420 200 270 22 0 22")}{metal("M600 96C400 180 220 22 0 22")}</svg>
-          <Image src="/brand/logo.webp" alt="Kurinji Creations, handcrafted jewellery" width={765} height={870} className="hero-logo" priority quality={88} sizes="(min-width: 60rem) 30rem, 80vw" />
+          <Image src="/brand/logo.webp" alt="Kurinji Creations, handcrafted jewellery" width={765} height={870} className="hero-logo" priority fetchPriority="high" sizes="(min-width: 60rem) 30rem, 80vw" />
         </div>
         <div className="wrap hero-text">
           <h1>{text.headline || "Jewellery in sapphire blue and silver"}</h1>

@@ -14,6 +14,14 @@ npm test         # starts a local copy of the database from nothing, builds agai
 
 `npm test` never touches the live database. To put the site online, import the repository in Vercel; it publishes from `main`. Set `NEXT_PUBLIC_SITE_URL` only if link previews should use a different address.
 
+## Guides
+
+- [Running the shop](docs/running-the-shop.md), for the owner
+- [How it is built](docs/architecture.md)
+- [Publishing, backups and recovering](docs/deploy.md)
+- [The site's own addresses](docs/api.md)
+- [Test plan](docs/testing.md), with what to try by hand before selling on the site
+
 ## How it fits together
 
 | Part | Where |
@@ -33,6 +41,8 @@ npm test         # starts a local copy of the database from nothing, builds agai
 | Visitor statistics, only after a yes | `src/lib/track.ts`, `src/components/tracking.tsx` |
 | Product list for Google and Meta | `/feed.xml`, `src/lib/feed.ts` |
 | Policy pages | `src/app/{contact,shipping,returns,terms,privacy}`, with the facts from Shop details in the admin |
+| Problems, health and backup | `src/lib/problems.ts`, `src/app/admin/health.tsx`, `scripts/restore-backup.mjs` |
+| What browsers may load | `src/lib/csp.ts`, `src/proxy.ts` |
 | Database | `supabase/migrations`, in order, on an empty Supabase project |
 
 The whole catalogue is loaded at once and searched in the page, which is quick for some hundreds of products. Past about a thousand, move the search into the database.

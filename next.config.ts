@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { shopRules } from "./src/lib/csp";
 import { supabaseUrl } from "./src/lib/supabase";
 
 const db = new URL(supabaseUrl);
@@ -17,7 +18,9 @@ const config: NextConfig = {
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      // The Razorpay window must still be able to answer the page that opened it.
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
     ],
-  }],
+  }, { source: "/((?!admin(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: shopRules }] }], // the admin gets its own, in src/proxy.ts
 };
 export default config;

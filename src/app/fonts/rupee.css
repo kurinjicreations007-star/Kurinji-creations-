@@ -1,0 +1,2 @@
+/* Only the ₹ sign, cut from Montserrat (SIL Open Font License). Without this, every page with a price loads a 69 KB file for it. It must come after the font itself. */
+@font-face { font-family: "Montserrat Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("./montserrat-rupee.woff2") format("woff2-variations"); unicode-range: U+20B9; }

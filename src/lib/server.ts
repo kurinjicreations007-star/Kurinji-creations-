@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { later } from "./problems";
 import { supabaseKey, supabaseUrl } from "./supabase";
 
 /** Everything here uses the secret key, so it runs only on the server. Without the key the shop still works and takes orders on WhatsApp. */
@@ -30,7 +31,7 @@ export const handle = (fn: (req: Request) => Promise<Response>) => async (req: R
   try { return await fn(req); } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);
     if (e instanceof SyntaxError) return json({ error: "The request could not be read." }, 400);
-    console.error(e);
+    later(new URL(req.url).pathname, e);
     return json({ error: "Something went wrong on our side. Please try again." }, 500);
   }
 };

@@ -29,9 +29,9 @@ export default async function Privacy() {
         </ul>
         <p>They may use your details only for that work. We also give details to the authorities if the law requires it.</p></section>
       <section id="statistics"><h2>Counting visits</h2>
-        <p>We count visits as plain daily totals, without any record of who came.</p>
+        <p>We count visits as plain daily totals, without any record of who came. If a page breaks, we note which page and what went wrong, not who was looking.</p>
         {counted && <p>If you allow it, {counted} also {t.ga4 && t.pixel ? "see" : "sees"} which pages and pieces you look at, what you search for, and what you add or buy, and {t.ga4 && t.pixel ? "set" : "sets"} cookies to recognise your browser. {t.pixel && "Meta can use this to show you our advertisements. "}They do not get your name, address or order link from us. You can change your mind at any time with “Visitor statistics” at the bottom of every page.</p>}</section>
-      <section><h2>How long we keep it</h2><p>We keep orders and invoices for as long as tax law requires. We keep an account until you delete it. Records of the messages we sent are deleted after 90 days.</p></section>
+      <section><h2>How long we keep it</h2><p>We keep orders and invoices for as long as tax law requires. We keep an account until you delete it. Records of the messages we sent and of problems with the site are deleted after 90 days.</p></section>
       <section><h2>Your rights</h2>
         <p>You can ask what we know about you, have it corrected or deleted, and take back a permission you gave. You can delete your account yourself on <Link href="/account">the account page</Link>. For anything else, write to us: {ask}.</p>
         <p>If you are not happy with our answer, {d.officer ? <>write to our <Link href="/contact#complaints">grievance officer</Link>. You can also</> : "you can"} complain to the Data Protection Board of India.</p></section>

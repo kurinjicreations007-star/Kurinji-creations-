@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { later } from "./problems";
 import { admin, rpc, serviceUrl, type OrderRow } from "./server";
 
 export const canPayOnline = () => !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
@@ -29,7 +30,7 @@ export const refund = (paymentId: string, amount: number, id: string) => call<{ 
 /** The only way an order becomes paid. The browser's answer and Razorpay's own message both end here, and repeating it is safe. */
 export async function confirmPayment(o: { id: string; total_paise: number }, p: Payment, signature: string | null): Promise<"paid" | "waiting" | "wrong amount"> {
   if (p.status !== "captured") return "waiting";
-  if (p.currency !== "INR" || p.amount !== o.total_paise) { console.error("Payment does not match the order", o.id, p.id); return "wrong amount"; }
+  if (p.currency !== "INR" || p.amount !== o.total_paise) { later("Razorpay", "A payment does not match its order. Look for an unpaid order that was paid in Razorpay."); return "wrong amount"; }
   await rpc("confirm_paid_order_and_decrement_stock", { p_order_id: o.id, p_payment_id: p.id, p_signature: signature });
   return "paid";
 }

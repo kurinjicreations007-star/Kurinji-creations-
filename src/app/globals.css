@@ -349,6 +349,7 @@ address { font-style: normal; color: var(--silver); }
 .adm-do, .adm-do form { display: grid; gap: .8rem; align-content: start; justify-items: start; } .adm-do form { width: 100%; max-width: 22rem; } .adm-do label { display: grid; gap: .3rem; width: 100%; font-weight: 500; font-size: .95rem; }
 @media (min-width: 60rem) { .adm-orders > li { grid-template-columns: 1fr 1.2fr 1.2fr 1.3fr; gap: 2rem; } }
 .adm-rows { margin-bottom: 1.8rem; max-width: 48rem; } .adm-rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1.6rem; padding-block: .5rem; border-top: 1px solid var(--line); }
+.checks ~ section { margin-top: 2.6rem; } .checks li { flex-wrap: nowrap; align-items: baseline; } .checks li > :last-child { flex: none; } .problem { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; flex: 1; }
 .adm-form .lead { margin-block: .6rem 1.2rem; font-size: 1rem; }
 
 /* Account */

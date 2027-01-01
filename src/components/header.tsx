@@ -26,8 +26,8 @@ export function Header() {
     <header className="head">
       <div className="wrap head-row">
         <Link href="/" className="brand" aria-label="Kurinji Creations, home">
-          <Image src="/brand/emblem.webp" alt="" width={459} height={300} className="brand-emblem" priority />
-          <Image src="/brand/wordmark.webp" alt="" width={555} height={200} className="brand-word" priority />
+          <Image src="/brand/emblem.webp" alt="" width={459} height={300} sizes="6rem" className="brand-emblem" loading="eager" />
+          <Image src="/brand/wordmark.webp" alt="" width={555} height={200} sizes="12rem" className="brand-word" loading="eager" />
         </Link>
         <nav className="head-nav" aria-label="Main">
           <div className="has-menu" ref={menu}>
