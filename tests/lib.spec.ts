@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Piece } from "../src/data/shop";
+import { parseCsv, readCatalogue, toCsv, type CsvRow } from "../src/lib/catalogue-csv";
 import { find, goesWith, parse, toAddress } from "../src/lib/filter";
 import { gstinOk, invoiceLines } from "../src/lib/invoice";
 import { distance, search } from "../src/lib/search";
@@ -54,4 +55,24 @@ test("invoice tax is taken out of the price, and every column adds up", () => {
     expect(t.cgst).toBe(t.sgst); if (!gstin) expect(t.taxable).toBe(t.total); else { expect(t.igst > 0).toBe(state === "Kerala"); expect(t.lines[2].rate).toBe(1800); }
   }
   expect(gstinOk("33ABCDE1234F1Z5")).toBe(true); expect(gstinOk("33ABCDE1234F1X5")).toBe(false);
+});
+
+const product: CsvRow = { id: "p1", slug: "lotus-ring", name: "Lotus ring", category_id: "c1", short_description: 'Blue, "bright"', description: "One\nTwo", price_paise: 149000, compare_at_price_paise: null, stock_quantity: 5, low_stock_threshold: 3, colour: null, material: "-925 silver", dimensions: null, weight_grams: 4, care_instructions: null, video_url: null, audience: "women", occasions: ["Gift", "Wedding"], tags: ["மோதிரம்"], size_label: "Size", gst_bps: 300, hsn_code: "7117", return_days: 7, seo_title: null, seo_description: null, is_sample: false,
+  product_images: [{ image_url: "https://x.test/a.jpg", alt_text: "Ring" }], product_variants: [{ id: "v1", colour: null, size: "8", price_paise: null, stock_quantity: 2 }, { id: "v2", colour: null, size: "10", price_paise: 159000, stock_quantity: 3 }] };
+const types = [{ id: "c1", name: "Rings" }];
+test("a downloaded spreadsheet reads back without changing anything", () => {
+  const csv = toCsv([product], types, () => true), { changes, errors } = readCatalogue(csv, [product], types, []); expect(errors).toEqual([]); expect(changes).toHaveLength(1);
+  expect(csv).toContain("'-925 silver"); // a cell that looks like a formula is made harmless
+  expect(changes[0]).toMatchObject({ id: "p1", shown: true, photos: [{ src: "https://x.test/a.jpg", alt: "Ring" }], product: { name: "Lotus ring", price_paise: 149000, description: "One\nTwo", short_description: 'Blue, "bright"', material: "-925 silver", tags: ["மோதிரம்"], occasions: ["Gift", "Wedding"], gst_bps: 300, compare_at_price_paise: null, variants: [{ id: "v1", stock: 2, was: 2, price_paise: null }, { id: "v2", stock: 3, was: 3, price_paise: 159000 }] } });
+});
+test("a small spreadsheet changes only its own columns, and keeps choices it leaves out", () => {
+  const { changes, errors } = readCatalogue("Name;Size choice;Stock\r\nlotus ring;10;9\r\nlotus ring;12;4\r\n", [product], types, []); expect(errors).toEqual([]);
+  expect(changes[0].product).toMatchObject({ material: "-925 silver", price_paise: 149000, variants: [{ id: "v1", stock: 2, was: 2 }, { id: "v2", stock: 9, was: 3 }, { size: "12", stock: 4, was: 0 }] }); expect(changes[0].shown).toBeUndefined();
+});
+test("mistakes in a spreadsheet are found with their line before anything is saved", () => {
+  const read = (csv: string, files: string[] = []) => readCatalogue(csv, [product], types, files).errors.join(" ");
+  expect(read("Name,Type,Price\nNew ring,Rings,abc")).toContain("Line 2: the price"); expect(read("Name,Type,Price\nNew ring,Hats,100")).toContain("no type called Hats"); expect(read("Link name,Name\ngone,Gone ring")).toContain("no product with the link name gone");
+  expect(read("Name,Colr\nLotus ring,x")).toContain("not known: Colr"); expect(read("Name,Type,Price,Photos\nNew ring,Rings,100,a.jpg")).toContain("choose the photo a.jpg"); expect(read("Name,Type,Price,Photos\nNew ring,Rings,100,A.jpg", ["a.JPG"])).toBe("");
+  expect(read("Name,Type,Price\nNew ring,Rings,100\nNew ring,Rings,100")).toContain("Each one needs a colour choice"); expect(read("Name,Stock\nLotus ring,9")).toContain("comes in choices"); expect(read("Name,Type,Price\nNew ring,Rings,10.50")).toContain("not a number");
+  expect(parseCsv('a,"b ""c""\nd",e\n\n1,2,3')).toEqual([{ line: 1, cells: ["a", 'b "c"\nd', "e"] }, { line: 4, cells: ["1", "2", "3"] }]);
 });

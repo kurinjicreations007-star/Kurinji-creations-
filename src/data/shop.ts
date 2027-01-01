@@ -36,6 +36,8 @@ export type Piece = {
   rating?: number; ratings: number; popularity: number; sold: number; created: string;
   /** One of the example pieces the site was built with. */
   sample: boolean;
+  /** Words for search engines, when they differ from the name and description. */
+  seoTitle?: string; seoDescription?: string;
 };
 
 /** The types that have something to show, in shop order. */

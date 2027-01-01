@@ -18,6 +18,12 @@ export function check(d: Delivery): Partial<Record<keyof Delivery, string>> {
   return e;
 }
 
+/** The delivery charge in one sentence. Areas can have their own. */
+export const deliveryWords = (s: { delivery: number; freeAbove: number | null; zones: boolean }) => {
+  const free = s.freeAbove !== null ? `, and free from ${rupees(s.freeAbove)}` : "";
+  return s.zones ? `The delivery charge depends on your PIN code${free}.` : s.delivery ? `Delivery is ${rupees(s.delivery)}${free}.` : "Delivery is free.";
+};
+
 /** What a customer reads about one piece when it is not where the rest of the order is. */
 export const itemWords: Record<string, string> = { packed: "Packed", shipped: "On its way", delivered: "Delivered", cancelled: "Cancelled", return_requested: "Return asked for", return_approved: "Return accepted", returned: "Returned", refund_processing: "Returned, refund on its way", refunded: "Refunded", replaced: "Exchanged" };
 
@@ -40,6 +46,6 @@ export type Quote = {
   cod_available: boolean; express_available: boolean; express_paise: number | null; standard_paise: number; free_above_paise: number | null; cod_fee_setting_paise: number | null;
   delivery: PinAnswer;
 };
-export type PinAnswer = { valid: boolean; serviceable?: boolean; known?: boolean; cod?: boolean; min_date?: string; max_date?: string };
+export type PinAnswer = { valid: boolean; charge_paise?: number | null; serviceable?: boolean; known?: boolean; cod?: boolean; min_date?: string; max_date?: string };
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 export const arrives = (from?: string | null, to?: string | null) => from && to ? (from === to ? `Arrives by ${day(to)}` : `Arrives between ${day(from)} and ${day(to)}`) : "";

@@ -5,6 +5,7 @@ import { SampleNote } from "@/components/sample-note";
 import { Strand } from "@/components/strand";
 import { Price } from "@/components/price";
 import { occasions, typesOf, type Piece } from "@/data/shop";
+import { getBanners, getHomeText } from "@/lib/home";
 import { getPieces } from "@/lib/pieces";
 import { getSelling } from "@/lib/selling";
 
@@ -18,7 +19,7 @@ const Row = ({ id, title, list, all }: { id: string; title: string; list: Piece[
 );
 
 export default async function Home() {
-  const [pieces, selling] = await Promise.all([getPieces(), getSelling()]);
+  const [pieces, selling, text, banners] = await Promise.all([getPieces(), getSelling(), getHomeText(), getBanners()]);
   const [first, ...rest] = pieces, month = Date.now() - 45 * 864e5;
   const fresh = rest.filter((p) => !p.sample && Date.parse(p.created) > month).sort((a, b) => b.created.localeCompare(a.created)), best = pieces.filter((p) => p.sold > 0).sort((a, b) => b.sold - a.sold);
   const suits = occasions.filter((o) => pieces.some((p) => p.occasions.includes(o)));
@@ -31,11 +32,18 @@ export default async function Home() {
           <Image src="/brand/logo.webp" alt="Kurinji Creations, handcrafted jewellery" width={765} height={870} className="hero-logo" priority quality={88} sizes="(min-width: 60rem) 30rem, 80vw" />
         </div>
         <div className="wrap hero-text">
-          <h1>Jewellery in sapphire blue and silver</h1>
-          <p>Lotus petals, twin strands and blue stones, for every day and for the days you dress up.</p>
+          <h1>{text.headline || "Jewellery in sapphire blue and silver"}</h1>
+          {text.text && <p>{text.text}</p>}
           <Link className="btn" href="/shop">Shop all pieces</Link>
         </div>
       </section>
+
+      {banners.length > 0 && <div className={banners.length > 1 ? "wrap banners many" : "wrap banners"}>{banners.map((b) => (
+        <section key={b.id} aria-labelledby={`b-${b.id}`}>
+          <Image src={b.image_url} alt="" fill sizes="(min-width: 60rem) 84rem, 100vw" />
+          <div><h2 id={`b-${b.id}`}>{b.title}</h2>{b.body && <p>{b.body}</p>}<Link className="btn" href={b.link}>{b.button}</Link></div>
+        </section>
+      ))}</div>}
 
       {first && (
         <section className="wrap feature" aria-labelledby="feature-h">

@@ -24,6 +24,8 @@ npm test         # starts a local copy of the database from nothing, builds agai
 | Bag, saved and recently seen, kept in the browser | `src/lib/store.ts` |
 | Reading products | `src/lib/pieces.ts`, from the database function `shop_catalogue()` |
 | Saving products | `src/app/admin`, through the database function `save_product()` |
+| Products as a spreadsheet | `src/lib/catalogue-csv.ts` |
+| Sales figures | database function `shop_report()` |
 | Prices, orders, stock and refunds | database functions `price_cart()`, `place_order()` and those after them |
 | Taking payments | `src/app/api`, `src/lib/razorpay.ts` |
 | Database | `supabase/migrations`, in order, on an empty Supabase project |
@@ -40,15 +42,26 @@ The database is in Ireland, so `vercel.json` runs the server side of the site in
 
 The server works out every price again from the database, so nothing a browser sends can change one. Stock is held for 30 minutes while a customer pays, then given back.
 
-## Manage products
+## Manage the shop
 
-Open `/admin` and sign in with an admin email and password. There you can add, edit, hide and delete products, and set prices, stock, sizes, colours and photos. The shop shows changes straight away.
+Open `/admin` and sign in. Each person sees only the screens their role allows, and the database refuses the rest whatever the browser sends (`has_perm()`, mirrored in `src/app/admin/db.ts`).
 
-The database itself refuses changes from anyone who is not shop staff. To add another admin, they need an account in the Supabase project; then run this in its SQL editor:
+| Role | Can use |
+| --- | --- |
+| Owner | Everything, including staff, delivery charges and payment |
+| Manager | Overview, orders, refunds, products, stock, customers, reviews, coupons, home page |
+| Support | Orders (cancelling, answering returns), customers, reviews and questions |
+| Warehouse | Orders (packing, sending, receiving), stock |
+
+To add the first owner, create their account in Supabase, then run this in its SQL editor. After that, owners add people under Staff.
 
 ```sql
 insert into store_admins (user_id) select id from auth.users where email = 'their@email';
 ```
+
+To add or change many products, use the spreadsheet under Products: download it, change it, save it as "CSV UTF-8" and choose it again. Columns you remove and products you leave out stay as they are. Nothing is saved until the file has no mistakes.
+
+The overview counts visits as daily totals only. No record of who visited is kept.
 
 Run new migrations before deploying the code that needs them, because the site cannot be built without them. The WhatsApp number and Instagram link are in `src/data/shop.ts`.
 

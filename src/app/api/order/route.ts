@@ -1,6 +1,5 @@
-import { revalidateTag } from "next/cache";
 import { check, phoneDigits, type Delivery } from "@/lib/order";
-import { piecesTag } from "@/lib/pieces";
+import { refreshPieces } from "@/lib/refresh";
 import { canPayOnline, createPayment, payDetails } from "@/lib/razorpay";
 import { admin, bagItems, body, handle, HttpError, json, limit, rpc, str, userOf } from "@/lib/server";
 
@@ -22,7 +21,7 @@ export const POST = handle(async (req) => {
     idempotency_key: key, items, payment_method: online ? "razorpay" : "cod", coupon: str(b.coupon, 40), delivery: b.delivery === "express" ? "express" : "standard", note: d.note, expected_total_paise: b.expected,
     address: { name: d.name, phone: phoneDigits(d.phone), email: d.email, line1: d.address, city: d.city, state: d.state, pincode: d.pin },
   } });
-  revalidateTag(piecesTag, { expire: 0 }); // the shop shows the new stock
+  refreshPieces(); // the shop shows the new stock
   const base = { id: o.id, token: o.access_token, number: o.order_number, mine: !!user };
   if (o.payment_method === "cod" || o.payment_status === "paid") return json({ ...base, placed: true });
   let ref = o.razorpay_order_id;

@@ -10,6 +10,7 @@ import { placeOf, samePlace } from "@/lib/address";
 import { arrives, check, orderMessage, phoneDigits, type Delivery, type Quote } from "@/lib/order";
 import { pay, post, type PayDetails } from "@/lib/pay";
 import type { Selling } from "@/lib/selling";
+import { countVisit } from "@/lib/visits";
 import { emptyBag, rememberOrder, setCoupon, setPin, useStore } from "@/lib/store";
 
 const blank: Delivery = { name: "", phone: "", email: "", address: "", city: "", state: "Tamil Nadu", pin: "", note: "" };
@@ -31,6 +32,8 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
   const phone = /^[6-9]\d{9}$/.test(phoneDigits(d.phone)) ? phoneDigits(d.phone) : "";
   const ask = online && items.length ? JSON.stringify({ items, coupon, pincode: /^\d{6}$/.test(d.pin) ? d.pin : "", delivery, payment_method: method, phone: coupon ? phone : "" }) : "";
   useEffect(() => { if (signedInHere()) customer().then((c) => { if (c) { setWho(c); setChosen(c.addresses[0]?.id ?? ""); } }, () => undefined); }, []);
+  const started = ready && lines.length > 0;
+  useEffect(() => { if (started) countVisit("checkout"); }, [started]);
   // The database works out the bill again whenever something that affects it changes.
   useEffect(() => {
     if (!ask) return;
@@ -83,7 +86,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     if (online) { void place(); return; }
     const ref = "KC-" + Array.from(crypto.getRandomValues(new Uint8Array(5)), (n) => "23456789ABCDEFGHJKMNPQRSTVWXYZ"[n % 30]).join("");
     const url = whatsappLink(orderMessage(ref, lines, d));
-    setSent({ ref, url }); window.open(url, "_blank", "noopener,noreferrer"); window.scrollTo(0, 0);
+    setSent({ ref, url }); countVisit("whatsapp"); window.open(url, "_blank", "noopener,noreferrer"); window.scrollTo(0, 0);
   };
   const radio = (name: string, on: boolean, pick: () => void, title: string, note: string, off = false) => <label className={off ? "pick off" : "pick"}><input type="radio" name={name} checked={on} disabled={off} onChange={pick} /><span>{title}<span className="muted">{note}</span></span></label>;
   const problems = quote?.problems ?? [], payable = method === "cod" ? quote?.cod_available : selling.online;

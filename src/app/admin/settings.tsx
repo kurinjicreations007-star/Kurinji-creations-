@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { rupees } from "@/data/shop";
 import { gstinOk } from "@/lib/invoice";
 import { states } from "@/lib/order";
 import { db, explain, must, refreshShop } from "./db";
@@ -8,7 +9,7 @@ export type Keys = { orders: boolean; online: boolean };
 type Ship = { standard_paise: number | null; free_above_paise: number | null; express_paise: number | null };
 type Cod = { enabled: boolean; fee_paise: number | null; max_order_paise: number | null };
 type Business = { name: string; address: string; state: string; gstin: string };
-type Pin = { prefix: string; min_days: number; max_days: number; cod: boolean; express: boolean; is_active: boolean };
+type Pin = { prefix: string; min_days: number; max_days: number; cod: boolean; express: boolean; is_active: boolean; charge_paise: number | null };
 const show = (p?: number | null) => (p == null ? "" : String(p / 100));
 /** Whole rupees as paise, or null when left empty. */
 export const amount = (v: FormDataEntryValue | null, name: string) => { const s = String(v ?? "").replace(/[,\s₹]/g, ""); if (!s) return null; if (!/^\d{1,7}$/.test(s)) throw { code: "P0001", message: `${name}: enter whole rupees, for example 60.` }; return Number(s) * 100; };
@@ -45,7 +46,7 @@ export function Settings({ keys }: { keys: Keys }) {
     void run(async () => {
       if (!/^[1-9]\d{0,5}$/.test(prefix)) throw { code: "P0001", message: "Enter a PIN code, or its first digits." };
       if (!(Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max >= min && max <= 90)) throw { code: "P0001", message: "Enter the fewest and the most days delivery takes." };
-      await must(db.from("serviceable_pincodes").upsert({ prefix, min_days: min, max_days: max, cod: f.get("cod") === "on", express: f.get("express") === "on", is_active: f.get("deliver") === "on" }).select("prefix"));
+      await must(db.from("serviceable_pincodes").upsert({ prefix, min_days: min, max_days: max, cod: f.get("cod") === "on", express: f.get("express") === "on", is_active: f.get("deliver") === "on", charge_paise: amount(f.get("charge"), "Delivery charge here") }).select("prefix"));
       form.reset(); return `PIN codes starting ${prefix} are saved.`;
     });
   };
@@ -78,9 +79,9 @@ export function Settings({ keys }: { keys: Keys }) {
       </form>}
       <section className="adm-form"><h2>PIN codes you deliver to</h2>
         <p className="lead">{pins.length ? "Customers outside this list cannot order. The longest match counts, so 600 can differ from 6." : "The list is empty, so you deliver everywhere in India and no dates are shown. Once you add one, only the PIN codes in the list can order."}</p>
-        {pins.length > 0 && <ul className="adm-rows">{pins.map((p) => <li key={p.prefix}><span><strong>{p.prefix}{p.prefix.length < 6 && "…"}</strong> {p.is_active ? `${p.min_days} to ${p.max_days} days${p.cod ? ", cash on delivery" : ""}${p.express ? ", express" : ""}` : "no delivery"}</span><button type="button" className="textbtn" aria-label={`Remove PIN ${p.prefix}`} onClick={() => run(async () => { await must(db.from("serviceable_pincodes").delete().eq("prefix", p.prefix).select("prefix")); return `PIN codes starting ${p.prefix} are removed.`; })}>Remove</button></li>)}</ul>}
+        {pins.length > 0 && <ul className="adm-rows">{pins.map((p) => <li key={p.prefix}><span><strong>{p.prefix}{p.prefix.length < 6 && "…"}</strong> {p.is_active ? `${p.min_days} to ${p.max_days} days${p.cod ? ", cash on delivery" : ""}${p.express ? ", express" : ""}${p.charge_paise === null ? "" : p.charge_paise ? `, delivery ${rupees(p.charge_paise / 100)}` : ", free delivery"}` : "no delivery"}</span><button type="button" className="textbtn" aria-label={`Remove PIN ${p.prefix}`} onClick={() => run(async () => { await must(db.from("serviceable_pincodes").delete().eq("prefix", p.prefix).select("prefix")); return `PIN codes starting ${p.prefix} are removed.`; })}>Remove</button></li>)}</ul>}
         <form className="stack" onSubmit={addPin} noValidate>
-          <div className="fields">{field("prefix", "PIN code or its first digits", "", "600 covers all of Chennai. 6 covers Tamil Nadu and Kerala.")}<span />{field("least", "Fewest days", "")}{field("most", "Most days", "")}</div>
+          <div className="fields">{field("prefix", "PIN code or its first digits", "", "600 covers all of Chennai. 6 covers Tamil Nadu and Kerala.")}{field("charge", "Delivery charge here (optional)", "", "Leave empty to use the charge above.")}{field("least", "Fewest days", "")}{field("most", "Most days", "")}</div>
           <div className="adm-ticks"><label className="adm-check"><input type="checkbox" name="deliver" defaultChecked />We deliver here</label><label className="adm-check"><input type="checkbox" name="cod" defaultChecked />Cash on delivery</label><label className="adm-check"><input type="checkbox" name="express" />Express</label></div>
           <div><button className="btn btn-line">Add PIN codes</button></div>
         </form>

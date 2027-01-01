@@ -7,6 +7,8 @@ const ok = async (p) => { const { data, error } = await p; if (error) throw new 
 const user = async (who) => (await ok(db.auth.admin.createUser({ email: `${who}@demo.test`, password: "demo-password-1", email_confirm: true }))).user.id;
 const [owner, shopper] = [await user("owner"), await user("shopper")];
 await ok(db.from("store_admins").insert({ user_id: owner }));
+// One person in each role.
+for (const role of ["manager", "support", "warehouse"]) await ok(db.from("store_admins").insert({ user_id: await user(role), role }));
 const cats = Object.fromEntries((await ok(db.from("product_categories").select("id,slug"))).map((c) => [c.slug, c.id]));
 const pic = (n) => `/pieces/${n}-1.webp`;
 const add = async (p, picture, variants = []) => {
@@ -34,4 +36,4 @@ await ok(db.from("product_questions").insert([{ product_id: cuff, user_id: shopp
 // A review needs a delivered order behind it.
 const order = await ok(db.from("store_orders").insert({ customer_name: "Asha Test", phone: "9000000002", address: "1 Test Street", user_id: shopper, order_number: 900001, subtotal_paise: 150000, total_paise: 150000, payment_method: "cod", payment_status: "paid" }).select("id").single());
 const item = await ok(db.from("store_order_items").insert({ order_id: order.id, product_id: cuff, name: "Test cuff", unit_price_paise: 150000, quantity: 1, net_paise: 150000, status: "delivered" }).select("id").single());
-await ok(db.from("product_reviews").insert({ product_id: cuff, user_id: shopper, item_id: item.id, author: "Asha", rating: 4, title: "Lovely weight", body: "Sits well on the wrist." }));
+await ok(db.from("product_reviews").insert({ product_id: cuff, user_id: shopper, item_id: item.id, author: "Asha", rating: 4, title: "Lovely weight", body: "Sits well on the wrist.", status: "published" }));

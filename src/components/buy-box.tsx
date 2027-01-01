@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { percentOff, priceFrom, pricesVary, rupees, whatsappLink, type Piece, type Variant } from "@/data/shop";
 import { addToBag } from "@/lib/store";
+import { countVisit } from "@/lib/visits";
 import { openBag } from "./bag-drawer";
 import { Qty } from "./qty";
 import { SaveButton } from "./save-button";
@@ -27,7 +28,7 @@ export function BuyBox({ piece }: { piece: Piece }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (variants.length && !chosen) { setMsg(true); document.querySelector<HTMLInputElement>(`input[name="${missing?.key}"]:not(:disabled)`)?.focus(); return; }
-    addToBag(slug, chosen?.id, qty); setMsg(false); setQty(1); openBag();
+    addToBag(slug, chosen?.id, qty); setMsg(false); setQty(1); openBag(); countVisit("bag");
   };
   return (
     <form className="buy" onSubmit={submit}>

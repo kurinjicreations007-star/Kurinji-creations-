@@ -6,8 +6,8 @@ import { supabaseKey, supabaseUrl } from "@/lib/supabase";
  *  Claiming the row first means two clicks cannot pay twice, and Razorpay gets a fixed key as well. */
 export const POST = handle(async (req) => {
   const authorization = req.headers.get("authorization") ?? "", b = await body(req), id = b.id;
-  const may = authorization.startsWith("Bearer ") && await fetch(`${supabaseUrl}/rest/v1/rpc/has_perm`, { method: "POST", headers: { apikey: supabaseKey, authorization, "content-type": "application/json" }, body: JSON.stringify({ p: "finance" }), cache: "no-store" }).then((r) => (r.ok ? r.json() : false));
-  if (may !== true) throw new HttpError(403, "Sign in as an admin to send refunds.");
+  const may = authorization.startsWith("Bearer ") && await fetch(`${supabaseUrl}/rest/v1/rpc/has_perm`, { method: "POST", headers: { apikey: supabaseKey, authorization, "content-type": "application/json" }, body: JSON.stringify({ p: "refunds" }), cache: "no-store" }).then((r) => (r.ok ? r.json() : false));
+  if (may !== true) throw new HttpError(403, "Only an owner or manager can send refunds.");
   if (!isId(id)) throw new HttpError(400, "That refund was not found.");
   const r = await rpc<{ amount: number; payment_id: string | null; method: string } | null>("claim_refund", { p_id: id });
   if (!r) throw new HttpError(409, "This refund is already being sent or is done.");

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { rupees, whatsappLink } from "@/data/shop";
+import { whatsappLink } from "@/data/shop";
+import { deliveryWords } from "@/lib/order";
 import { getSelling } from "@/lib/selling";
 export const metadata: Metadata = { title: "Ordering, sizes and care", description: "How to order from Kurinji Creations, find your ring or bangle size, and look after your jewellery." };
 
@@ -14,7 +15,7 @@ export default async function Help() {
           <p>Keep the link to your order page. It shows when your order is packed and sent.</p></>
           : <p>Add pieces to your bag and enter your address. The site writes an order message and opens WhatsApp, where you press send. We reply to confirm the pieces, the delivery charge and how to pay. Nothing is charged on this site.</p>}</section>
       <section id="returns"><h2>Delivery and returns</h2>
-        <p>{s.orders ? `${s.delivery ? `Delivery is ${rupees(s.delivery)}${s.freeAbove !== null ? `, and free from ${rupees(s.freeAbove)}` : ""}.` : "Delivery is free."} ${s.pins ? "Enter your PIN code on any piece to see when it arrives." : "Ask us how long delivery takes to your PIN code."}` : "Delivery time and cost depend on your PIN code and the piece, so we tell you both before you pay."} Ask us about returns and exchanges before you order.</p></section>
+        <p>{s.orders ? `${deliveryWords(s)} ${s.pins ? "Enter your PIN code on any piece to see when it arrives." : "Ask us how long delivery takes to your PIN code."}` : "Delivery time and cost depend on your PIN code and the piece, so we tell you both before you pay."} Ask us about returns and exchanges before you order.</p></section>
       <section id="sizes"><h2>Find your size</h2>
         <p>For a ring, wrap a strip of paper around your finger, mark where it meets, and measure the length. For a bangle, measure across the inside of one that fits. If you fall between two sizes, take the larger one.</p>
         <div className="tables">

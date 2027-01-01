@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Qty } from "@/components/qty";
 import { usePieces } from "@/components/pieces-provider";
 import { rupees } from "@/data/shop";
+import { deliveryWords } from "@/lib/order";
 import type { Selling } from "@/lib/selling";
 import { backToBag, clearUnavailable, dropLater, keepForLater, setQty, useStore } from "@/lib/store";
 
@@ -41,7 +42,7 @@ export function BagView({ selling }: { selling: Selling }) {
       ))}</ul>
       <aside className="sum" aria-label="Order total">
         <p className="sum-row"><span>Total for pieces</span><strong>{rupees(total)}</strong></p>
-        <p className="muted">{!online ? "We confirm the delivery charge before you pay." : !selling.delivery ? "Delivery is free." : selling.freeAbove !== null && short <= 0 ? "Your delivery is free." : `Delivery is ${rupees(selling.delivery)}.${short > 0 ? ` Add ${rupees(short)} more for free delivery.` : ""}`}</p>
+        <p className="muted">{!online ? "We confirm the delivery charge before you pay." : selling.zones && !(selling.freeAbove !== null && short <= 0) ? `${deliveryWords(selling)} You see it before you order.` : !selling.delivery ? "Delivery is free." : selling.freeAbove !== null && short <= 0 ? "Your delivery is free." : `Delivery is ${rupees(selling.delivery)}.${short > 0 ? ` Add ${rupees(short)} more for free delivery.` : ""}`}</p>
         <Link className="btn" href="/checkout">Check out</Link>
       </aside>
     </div>{below}</>

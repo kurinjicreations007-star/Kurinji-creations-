@@ -1,5 +1,4 @@
-import { revalidateTag } from "next/cache";
-import { piecesTag } from "@/lib/pieces";
+import { refreshPieces } from "@/lib/refresh";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase";
 
 /** Called after an admin saves, so the shop shows the change straight away. */
@@ -10,6 +9,6 @@ export async function POST(req: Request) {
   const res = await fetch(`${supabaseUrl}/rest/v1/store_admins?select=user_id&limit=1`, { headers: { apikey: supabaseKey, authorization }, cache: "no-store" });
   const rows: unknown = res.ok ? await res.json() : [];
   if (!Array.isArray(rows) || !rows.length) return Response.json({ ok: false }, { status: 403 });
-  revalidateTag(piecesTag, { expire: 0 });
+  refreshPieces();
   return Response.json({ ok: true });
 }

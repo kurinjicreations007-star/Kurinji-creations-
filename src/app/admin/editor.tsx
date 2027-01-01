@@ -14,9 +14,11 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
   const [f, setF] = useState({
     name: row?.name ?? "", category: row?.category_id ?? "", price: paise(row?.price_paise), mrp: paise(row?.compare_at_price_paise), stock: String(row?.stock_quantity ?? 1), low: String(row?.low_stock_threshold ?? 3),
     summary: row?.short_description ?? "", details: row?.description ?? "", colour: row?.colour ?? "", material: row?.material ?? "", dimensions: row?.dimensions ?? "", weight: String(row?.weight_grams ?? ""), care: row?.care_instructions ?? "", video: row?.video_url ?? "",
-    audience: row?.audience ?? "everyone", tags: row?.tags.join(", ") ?? "", sizeLabel: row?.size_label ?? "Size", gst: String((row?.gst_bps ?? 0) / 100), hsn: row?.hsn_code ?? "", returns: String(row?.return_days ?? 7),
+    audience: row?.audience ?? "everyone", tags: row?.tags.join(", ") ?? "", sizeLabel: row?.size_label ?? "Size", gst: String((row?.gst_bps ?? 0) / 100), hsn: row?.hsn_code ?? "", returns: String(row?.return_days ?? 7), seoTitle: row?.seo_title ?? "", seoText: row?.seo_description ?? "",
   });
   const [suits, setSuits] = useState<string[]>(row?.occasions ?? []), [sample, setSample] = useState(row?.is_sample ?? false);
+  const [specs, setSpecs] = useState<Record<string, string>>(row?.specs ?? {}), cat = categories.find((c) => c.id === f.category);
+  const asked = [...new Set([...(categories.find((c) => c.id === cat?.parent_id)?.attributes ?? []), ...(cat?.attributes ?? []), ...Object.keys(row?.specs ?? {})])];
   const [photos, setPhotos] = useState<Photo[]>(row?.product_images.map((i) => ({ src: i.image_url, alt: i.alt_text ?? "" })) ?? []);
   const [choices, setChoices] = useState<Choice[]>(row?.product_variants.map((v) => ({ key: v.id, id: v.id, colour: v.colour ?? "", size: v.size ?? "", price: paise(v.price_paise), stock: String(v.stock_quantity), was: v.stock_quantity })) ?? []);
   const [error, setError] = useState(""), [busy, setBusy] = useState(false), heading = useRef<HTMLHeadingElement>(null);
@@ -69,7 +71,7 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
       await saveProduct(row?.id ?? null, {
         name, category_id: f.category, price_paise: price * 100, compare_at_price_paise: mrp === null || mrp === price ? null : mrp * 100, short_description: text(f.summary), description: text(split(f.details, /\n/).join("\n")),
         colour: text(f.colour), material: text(f.material), dimensions: text(f.dimensions), weight_grams: weight, care_instructions: text(f.care), video_url: text(f.video), audience: f.audience, occasions: suits, tags: split(f.tags, /,/).slice(0, 20),
-        size_label: choices.some((c) => c.size.trim()) ? text(f.sizeLabel) : null, low_stock_threshold: low, is_sample: sample, gst_bps: Math.round(Number(f.gst) * 100), hsn_code: text(f.hsn), return_days: number(f.returns), stock: choices.length ? row?.stock_quantity ?? 0 : stock, was: row?.stock_quantity ?? 0, images,
+        size_label: choices.some((c) => c.size.trim()) ? text(f.sizeLabel) : null, low_stock_threshold: low, is_sample: sample, gst_bps: Math.round(Number(f.gst) * 100), hsn_code: text(f.hsn), return_days: number(f.returns), seo_title: text(f.seoTitle), seo_description: text(f.seoText), specs: Object.fromEntries(asked.flatMap((k) => (specs[k]?.trim() ? [[k, specs[k].trim()]] : []))), stock: choices.length ? row?.stock_quantity ?? 0 : stock, was: row?.stock_quantity ?? 0, images,
         variants: choices.map((c) => ({ id: c.id, colour: text(c.colour), size: text(c.size), price_paise: c.price.trim() ? number(c.price) * 100 : null, stock: number(c.stock), was: c.was })),
       });
       await removePhotos((row?.product_images ?? []).map((i) => i.image_url).filter((s) => !images.some((i) => i.src === s)));
@@ -120,6 +122,7 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
         <datalist id="colours">{["Blue", "Silver", "Blue and silver", "Gold", "Rose gold", "Red", "Green", "Pink", "White", "Black"].map((c) => <option key={c} value={c} />)}</datalist>
         {field("dimensions", "Measurements", { maxLength: 80, placeholder: "4 × 2 cm" })}
         {field("weight", "Weight in grams", { inputMode: "numeric" })}
+        {asked.map((k, i) => <div className="field" key={k}><label htmlFor={`spec-${i}`}>{k}</label><input id={`spec-${i}`} maxLength={120} value={specs[k] ?? ""} onChange={(e) => setSpecs({ ...specs, [k]: e.target.value })} /></div>)}
         <fieldset className="wide adm-group"><legend>Good for</legend><div className="adm-ticks">{occasions.map((o) => <label className="adm-check" key={o}><input type="checkbox" checked={suits.includes(o)} onChange={() => setSuits(suits.includes(o) ? suits.filter((x) => x !== o) : [...suits, o])} />{o}</label>)}</div></fieldset>
         <div className="field"><label htmlFor="audience">Made for</label><select id="audience" value={f.audience} onChange={set("audience")}><option value="everyone">Everyone</option>{Object.entries(audiences).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         {field("low", "Warn when stock falls to", { inputMode: "numeric" })}
@@ -129,6 +132,8 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
         {field("tags", "Other words people search for", { wide: true, help: "Separate with commas, for example kammal, jimikki." })}
         {field("care", "Care", { maxLength: 300, wide: true })}
         {field("video", "YouTube video link", { type: "url", wide: true })}
+        {field("seoTitle", "Title in Google (optional)", { maxLength: 70, wide: true, help: "Leave empty to use the name." })}
+        {field("seoText", "Text in Google (optional)", { maxLength: 200, wide: true, help: "Leave empty to use the one-line description." })}
         {row?.is_sample && <label className="adm-check wide"><input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} />This is only a sample. Untick it once the photos, price and stock are your own.</label>}
         {error && <p className="error wide" role="alert">{error}</p>}
         <div className="wide adm-save"><button className="btn" disabled={busy}>{busy ? "Saving…" : row ? "Save product" : "Add to the shop"}</button><button type="button" className="textbtn" disabled={busy} onClick={close}>Cancel</button></div>

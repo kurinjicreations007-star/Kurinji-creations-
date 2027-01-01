@@ -4,9 +4,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { rupees } from "@/data/shop";
 import { changeStock, deleteRow, explain, isShown, listAll, refreshShop, showing, updateRow, type Category, type Row } from "./db";
 import { Editor } from "./editor";
+import { Spreadsheet } from "./spreadsheet";
+import { Types } from "./types";
 
 export function Products() {
-  const [rows, setRows] = useState<Row[]>(), [cats, setCats] = useState<Category[]>([]), [find, setFind] = useState(""), [editing, setEditing] = useState<Row | "new">(), [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
+  const [rows, setRows] = useState<Row[]>(), [cats, setCats] = useState<Category[]>([]), [find, setFind] = useState(""), [editing, setEditing] = useState<Row | "new">(), [side, setSide] = useState<"sheet" | "types">(), [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
   const read = async () => { const all = await listAll(); setRows(all.rows); setCats(all.categories); };
   const load = () => read().catch((e) => setMsg({ text: explain(e), bad: true }));
   useEffect(() => { void load(); }, []);
@@ -15,9 +17,13 @@ export function Products() {
 
   if (editing) return <Editor row={editing === "new" ? undefined : editing} categories={cats} close={() => setEditing(undefined)}
     done={async (text) => { setEditing(undefined); window.scrollTo(0, 0); await run(async () => text); }} />;
+  const back = async (text?: string) => { setSide(undefined); window.scrollTo(0, 0); await read().catch(() => undefined); if (text) await saved(text); };
+  if (side === "sheet" && rows) return <Spreadsheet rows={rows} categories={cats} back={back} />;
+  if (side === "types") return <Types back={back} />;
   return (
     <>
       <div className="adm-head"><h1>Manage products</h1><button type="button" className="btn" onClick={() => { setMsg(undefined); setEditing("new"); }}>Add a product</button></div>
+      <p className="adm-adds"><button type="button" className="textbtn" disabled={!rows} onClick={() => { setMsg(undefined); setSide("sheet"); }}>Add or change many with a spreadsheet</button><button type="button" className="textbtn" onClick={() => { setMsg(undefined); setSide("types"); }}>Types of product</button></p>
       <p role="status" className={msg?.bad ? "adm-msg error" : "adm-msg"}>{msg?.text}</p>
       {!rows ? !msg && <p className="muted">Loading products…</p> : !rows.length ? <p className="lead">No products yet. Add your first one.</p> : (
         <><label className="adm-find">Find a product<input type="search" value={find} onChange={(e) => setFind(e.target.value)} /></label>
@@ -34,7 +40,7 @@ export function Products() {
             <div className="adm-tools">
               <button type="button" className="textbtn" aria-label={`Edit ${r.name}`} onClick={() => { setMsg(undefined); setEditing(r); window.scrollTo(0, 0); }}>Edit</button>
               {r !== rows[0] && <button type="button" className="textbtn" aria-label={`Show ${r.name} first`} onClick={() => run(async () => { await updateRow(r.id, { position: rows[0].position - 1 }); return `${r.name} is now first, and leads the home page.`; })}>Show first</button>}
-              {shown && <Link className="textbtn" href={`/piece/${r.slug}`} aria-label={`View ${r.name}`}>View</Link>}
+              {shown && <Link className="textbtn" href={`/piece/${r.slug}`} prefetch={false} aria-label={`View ${r.name}`}>View</Link>}
               <button type="button" className="textbtn" aria-label={`Delete ${r.name}`} onClick={() => { if (confirm(`Delete ${r.name} and its photos? This cannot be undone.`)) void run(async () => { await deleteRow(r); return `${r.name} is deleted.`; }); }}>Delete</button>
             </div>
           </li>

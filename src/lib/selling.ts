@@ -5,7 +5,7 @@ import { canTakeOrders } from "./server";
 import { supabaseKey, supabaseUrl } from "./supabase";
 
 /** How the shop sells right now. Without the server keys, or with no way to pay switched on, orders go through WhatsApp. */
-export type Selling = { orders: boolean; online: boolean; cod: boolean; delivery: number; freeAbove: number | null; pins: boolean };
+export type Selling = { orders: boolean; online: boolean; cod: boolean; delivery: number; freeAbove: number | null; pins: boolean; /** Some areas have their own delivery charge. */ zones: boolean };
 type Settings = { key: string; value: Record<string, number | boolean | null> }[];
 const read = async <T,>(path: string): Promise<T> => {
   const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, { headers: { apikey: supabaseKey }, next: { tags: [piecesTag], revalidate: 300 } });
@@ -13,7 +13,7 @@ const read = async <T,>(path: string): Promise<T> => {
   return res.json();
 };
 export async function getSelling(): Promise<Selling> {
-  const [rows, pins] = await Promise.all([read<Settings>("store_settings?select=key,value&key=in.(shipping,cod)"), read<unknown[]>("serviceable_pincodes?select=prefix&limit=1")]);
+  const [rows, pins, zones] = await Promise.all([read<Settings>("store_settings?select=key,value&key=in.(shipping,cod)"), read<unknown[]>("serviceable_pincodes?select=prefix&limit=1"), read<unknown[]>("serviceable_pincodes?select=prefix&charge_paise=not.is.null&is_active=is.true&limit=1")]);
   const of = (k: string) => rows.find((r) => r.key === k)?.value ?? {}, ship = of("shipping"), online = canTakeOrders() && canPayOnline(), cod = canTakeOrders() && of("cod").enabled === true;
-  return { orders: online || cod, online, cod, delivery: Number(ship.standard_paise ?? 0) / 100, freeAbove: ship.free_above_paise == null ? null : Number(ship.free_above_paise) / 100, pins: pins.length > 0 };
+  return { orders: online || cod, online, cod, delivery: Number(ship.standard_paise ?? 0) / 100, freeAbove: ship.free_above_paise == null ? null : Number(ship.free_above_paise) / 100, pins: pins.length > 0, zones: zones.length > 0 };
 }
