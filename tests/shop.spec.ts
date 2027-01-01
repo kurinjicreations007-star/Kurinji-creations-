@@ -100,7 +100,7 @@ test("a sold-out piece cannot be added, pictures enlarge, and recent looks appea
 });
 
 test("visitors and customers cannot see, buy or change what they should not", async ({ request }) => {
-  const db = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, as = (token: string) => ({ apikey: key, authorization: `Bearer ${token}` }), rpc = (name: string, data: object, token = key) => request.post(`${db}/rest/v1/rpc/${name}`, { headers: as(token), data });
+  const db = process.env.NEXT_PUBLIC_SHOP_DB_URL!, key = process.env.NEXT_PUBLIC_SHOP_DB_KEY!, as = (token: string) => ({ apikey: key, authorization: `Bearer ${token}` }), rpc = (name: string, data: object, token = key) => request.post(`${db}/rest/v1/rpc/${name}`, { headers: as(token), data });
   const { access_token: shopper } = await (await request.post(`${db}/auth/v1/token?grant_type=password`, { headers: { apikey: key }, data: { email: "shopper@demo.test", password: "demo-password-1" } })).json();
   const all = await (await rpc("shop_catalogue", {})).json(), sample = all.find((p: { sample: boolean }) => p.sample).id;
   expect(all.map((p: { slug: string }) => p.slug)).not.toContain("test-older");

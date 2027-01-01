@@ -1,6 +1,6 @@
 // TESTS ONLY. Adds two accounts and a few made-up products to the local database. Refuses any other database.
 import { createClient } from "@supabase/supabase-js";
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const url = process.env.NEXT_PUBLIC_SHOP_DB_URL ?? "";
 if (!/^http:\/\/127\.0\.0\.1:/.test(url)) throw new Error("Test data can only be added to a local database.");
 const db = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const ok = async (p) => { const { data, error } = await p; if (error) throw new Error(JSON.stringify(error)); return data; };
