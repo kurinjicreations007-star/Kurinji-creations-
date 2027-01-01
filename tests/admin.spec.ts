@@ -6,7 +6,7 @@ const photo = "public/brand/logo-original.jpg";
 const signIn = async (page: Page, who = "owner", password = "demo-password-1") => {
   await page.goto("/admin"); await page.getByLabel("Email").fill(`${who}@demo.test`); await page.getByLabel("Password").fill(password); await page.getByRole("button", { name: "Sign in" }).click();
 };
-const products = (page: Page) => page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: "Products" }).click();
+const products = async (page: Page) => { await page.getByRole("button", { name: "Admin screens" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: "Products" }).click(); };
 const enter = async (page: Page) => { await signIn(page); await products(page); };
 const row = (page: Page, name: string) => page.locator(".adm-list li").filter({ has: page.getByRole("heading", { name, exact: true }) });
 const status = (page: Page) => page.locator(".adm-msg");
@@ -28,9 +28,9 @@ test("a new price shows in the shop straight away", async ({ page }) => {
 });
 
 test("sold out and hidden pieces cannot be ordered", async ({ page }) => {
-  await page.goto("/piece/petal-anklet"); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible();
+  await page.goto("/piece/petal-anklet"); await page.getByRole("button", { name: "Add to bag", exact: true }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible();
   await enter(page); await row(page, "Petal anklet").getByLabel("Stock of Petal anklet").fill("0"); await row(page, "Petal anklet").getByRole("button", { name: "Save", exact: true }).click(); await expect(status(page)).toHaveText("Petal anklet is sold out.");
-  await page.goto("/piece/petal-anklet"); await expect(page.getByRole("button", { name: "Add to bag" })).toHaveCount(0);
+  await page.goto("/piece/petal-anklet"); await expect(page.getByRole("button", { name: "Add to bag", exact: true })).toHaveCount(0);
   await page.goto("/bag"); await expect(page.getByText("A piece in your bag can no longer be ordered")).toBeVisible();
   await page.goto("/admin"); await products(page); await row(page, "Petal anklet").getByLabel("In the shop").click(); await expect(status(page)).toHaveText("Petal anklet is hidden from the shop.");
   expect((await page.goto("/piece/petal-anklet"))!.status()).toBe(404);
@@ -58,7 +58,7 @@ test("add, edit, move and delete a product with photos", async ({ page }) => {
   await page.getByRole("button", { name: "Add to the shop" }).click(); await expect(status(page)).toHaveText("Moon toe ring is in the shop.");
   await expect(page.locator(".adm-list li").first()).toContainText("Moon toe ring");
 
-  await page.goto("/piece/moon-toe-ring"); await expect(page.getByText("From ₹450")).toBeVisible(); await expect(page.getByRole("radio")).toHaveCount(2); await expect(page.getByText("Sample catalogue")).toHaveCount(0);
+  await page.goto("/piece/moon-toe-ring"); await expect(page.locator(".price-big").getByText("From ₹450")).toBeVisible(); await expect(page.getByRole("radio")).toHaveCount(2); await expect(page.getByText("Sample catalogue")).toHaveCount(0);
   await expect.poll(() => page.getByAltText("Moon toe ring", { exact: true }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   await page.goto("/"); await expect(page.getByRole("heading", { name: "Moon toe ring" })).toBeVisible();
 

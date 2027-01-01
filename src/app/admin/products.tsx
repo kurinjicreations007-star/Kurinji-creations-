@@ -39,7 +39,7 @@ export function Products() {
             <div className="adm-checks"><label><input type="checkbox" checked={shown} disabled={!r.product_images.length} onChange={() => run(async () => { await updateRow(r.id, showing(r, !shown)); return shown ? `${r.name} is hidden from the shop.` : `${r.name} is in the shop.`; })} />In the shop</label></div>
             <div className="adm-tools">
               <button type="button" className="textbtn" aria-label={`Edit ${r.name}`} onClick={() => { setMsg(undefined); setEditing(r); window.scrollTo(0, 0); }}>Edit</button>
-              {r !== rows[0] && <button type="button" className="textbtn" aria-label={`Show ${r.name} first`} onClick={() => run(async () => { await updateRow(r.id, { position: rows[0].position - 1 }); return `${r.name} is now first, and leads the home page.`; })}>Show first</button>}
+              {r !== rows[0] && <button type="button" className="textbtn" aria-label={`Show ${r.name} first`} onClick={() => run(async () => { await updateRow(r.id, { position: rows[0].position - 1 }); return `${r.name} is now first in the shop.`; })}>Show first</button>}
               {shown && <Link className="textbtn" href={`/piece/${r.slug}`} prefetch={false} aria-label={`View ${r.name}`}>View</Link>}
               <button type="button" className="textbtn" aria-label={`Delete ${r.name}`} onClick={() => { if (confirm(`Delete ${r.name} and its photos? This cannot be undone.`)) void run(async () => { await deleteRow(r); return `${r.name} is deleted.`; }); }}>Delete</button>
             </div>

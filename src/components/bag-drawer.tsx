@@ -2,13 +2,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { rupees } from "@/data/shop";
-import { setQty, useStore } from "@/lib/store";
+import { rupees, type Piece, type Variant } from "@/data/shop";
+import { addToBag, setQty, useStore } from "@/lib/store";
+import { track } from "@/lib/track";
+import { countVisit } from "@/lib/visits";
 import { Close } from "./icons";
 import { Qty } from "./qty";
 
 const name = "kurinji-bag";
 export const openBag = () => window.dispatchEvent(new Event(name));
+/** Every "Add to bag" button ends here. */
+export const putInBag = (piece: Piece, v: Variant | undefined, qty: number) => { addToBag(piece.slug, v?.id, qty); openBag(); countVisit("bag"); track("bag", [{ id: v?.id ?? piece.id, name: piece.name, price: v?.price ?? piece.price, quantity: qty, type: piece.type.name }]); };
 
 export function BagDrawer() {
   const box = useRef<HTMLDialogElement>(null), { lines, total } = useStore(), close = () => box.current?.close();

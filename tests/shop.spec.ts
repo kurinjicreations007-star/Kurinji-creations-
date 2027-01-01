@@ -4,7 +4,7 @@ import { rupees, shop } from "../src/data/shop";
 
 const pages = ["/", "/shop", "/shop?type=rings&sort=low", "/shop?q=lotvs&colour=Blue", "/shop?q=nothinglikethis", "/piece/test-cuff", "/piece/test-watch", "/piece/twin-strand-ring", "/bag", "/checkout", "/saved", "/made-to-order", "/help", "/contact", "/shipping", "/returns", "/terms", "/privacy", "/admin", "/piece/nothing-here"];
 const ring = { price: 990 };
-const addRing = async (page: Page, size = "14") => { await page.goto("/piece/twin-strand-ring"); await page.getByRole("radio", { name: size }).check(); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible(); };
+const addRing = async (page: Page, size = "14") => { await page.goto("/piece/twin-strand-ring"); await page.getByRole("radio", { name: size }).check(); await page.getByRole("button", { name: "Add to bag", exact: true }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible(); };
 /** wa.me is never contacted: the address is read and the request is stopped. */
 const catchWhatsapp = async (page: Page) => { await page.context().route("https://wa.me/**", (r) => r.fulfill({ body: "stopped" })); return page.context().waitForEvent("request", (r) => r.url().startsWith("https://wa.me/")).then((r) => new URL(r.url())); };
 
@@ -19,7 +19,7 @@ for (const url of pages) test(`${url} is accessible, fits the screen and has no 
 
 test("a customer can order a ring on WhatsApp", async ({ page }) => {
   await page.goto("/piece/twin-strand-ring");
-  await page.getByRole("button", { name: "Add to bag" }).click();
+  await page.getByRole("button", { name: "Add to bag", exact: true }).click();
   await expect(page.getByText("Choose a ring size first.")).toBeVisible();
   await addRing(page); await page.getByRole("link", { name: "View bag" }).click(); await expect(page).toHaveURL(/\/bag$/);
   await page.getByRole("button", { name: "One more" }).click();
@@ -76,24 +76,43 @@ test("search suggests while typing, forgives a wrong letter and remembers", asyn
 });
 
 test("the shop menu opens, closes with Escape and leads to an occasion", async ({ page }) => {
-  await page.goto("/help"); const button = page.getByRole("button", { name: "Types and occasions" }); await button.click();
+  await page.goto("/help"); const button = page.getByRole("button", { name: "Menu", exact: true }); await button.click();
   await expect(page.locator("#shop-menu").getByRole("link", { name: "Rings", exact: true })).toBeVisible(); await page.keyboard.press("Escape"); await expect(page.locator("#shop-menu")).toBeHidden(); await expect(button).toBeFocused();
   await button.click(); await page.locator("#shop-menu").getByRole("link", { name: "Wedding" }).click(); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wedding pieces"); await expect(page.locator("#shop-menu")).toBeHidden();
+});
+
+test("a list adds to the bag, and asks first when there is a choice", async ({ page }) => {
+  await page.goto("/shop?q=test"); await page.getByRole("button", { name: "Add to bag, Test chain" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible(); await page.getByRole("button", { name: "Close bag" }).click();
+  await page.getByRole("button", { name: "Add to bag, Test cuff" }).click(); const sheet = page.getByRole("dialog", { name: "Test cuff" }); await expect(sheet).toBeVisible(); await expect(page.getByRole("button", { name: "Add to bag, Test watch" })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
+  await sheet.getByRole("button", { name: "Add to bag", exact: true }).click(); await expect(sheet.getByText("Choose a colour first.")).toBeVisible(); await sheet.getByRole("radio", { name: "Green" }).check(); await sheet.getByRole("radio", { name: "M", exact: true }).check(); await sheet.getByRole("button", { name: "Add to bag", exact: true }).click();
+  await expect(sheet).toBeHidden(); await expect(page.getByRole("dialog").getByText("Colour: Green, Cuff size: M")).toBeVisible(); await page.getByRole("button", { name: "Close bag" }).click(); await expect(page.getByRole("link", { name: "Bag, 2 pieces" })).toBeVisible();
+  await page.getByRole("button", { name: "Add to bag, Test cuff" }).click(); await sheet.getByRole("link", { name: "See all details" }).click(); await expect(page).toHaveURL(/piece\/test-cuff$/); await expect(sheet).toBeHidden();
+});
+
+test("on a phone the links stay at the bottom, and a piece keeps its button on the screen", async ({ page }) => {
+  await page.goto("/piece/twin-strand-ring"); const bar = page.getByRole("navigation", { name: "Quick links" }), own = page.getByRole("button", { name: "Add to bag", exact: true }), low = page.locator(".buy-bar");
+  await own.scrollIntoViewIfNeeded(); await own.evaluate((e) => e.scrollIntoView({ block: "center" })); await expect(low).toHaveCount(0); await expect(bar).toBeVisible();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await expect(low).toBeVisible(); await expect(bar).toBeHidden(); await low.getByRole("button", { name: "Choose a ring size, Twin strand ring" }).click(); await expect(page.getByText("Choose a ring size first.")).toBeInViewport();
+  await page.getByRole("radio", { name: "14" }).check(); await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await low.getByRole("button", { name: "Add to bag, Twin strand ring" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible();
+  await page.goto("/shop"); await page.getByRole("button", { name: "Search", exact: true }).click(); await expect(page.getByRole("dialog", { name: "Search the shop" })).toBeVisible(); await page.keyboard.press("Escape"); await page.evaluate(() => scrollTo(0, 0));
+  const [card, nav] = await Promise.all([page.locator(".card").first().boundingBox(), bar.boundingBox()]); expect(card!.y + card!.height).toBeLessThan(nav!.y);
+  await page.setViewportSize({ width: 1280, height: 800 }); await expect(bar).toBeHidden(); await expect(page.getByRole("link", { name: "Bag, 1 piece" })).toBeVisible();
 });
 
 test("each colour and size has its own price and stock", async ({ page }) => {
   await page.goto("/piece/test-cuff"); const buy = page.locator(".buy");
   await expect(buy).toContainText("From ₹1,500"); await expect(buy).toContainText("25% off"); await expect(page.getByText("Lovely weight")).toBeVisible(); await expect(page.getByText("Yes, at the side.")).toBeVisible(); await expect(page.getByText("Not answered yet?")).toHaveCount(0);
-  await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByText("Choose a colour first.")).toBeVisible();
+  await page.getByRole("button", { name: "Add to bag", exact: true }).click(); await expect(page.getByText("Choose a colour first.")).toBeVisible();
   await page.getByRole("radio", { name: "Red" }).check(); await page.getByRole("radio", { name: "S", exact: true }).check(); await expect(buy).toContainText("Only 2 left");
   await page.getByRole("button", { name: "One more" }).click(); await expect(page.getByRole("button", { name: "One more" })).toBeDisabled();
   await page.getByRole("radio", { name: "Green" }).check(); await expect(page.getByRole("radio", { name: /^S ?, sold out/ })).toBeDisabled(); await expect(page.getByRole("radio", { name: /^S ?, sold out/ })).not.toBeChecked();
-  await page.getByRole("radio", { name: "M", exact: true }).check(); await expect(buy).toContainText("₹1,800"); await page.getByRole("button", { name: "Add to bag" }).click();
+  await page.getByRole("radio", { name: "M", exact: true }).check(); await expect(buy).toContainText("₹1,800"); await page.getByRole("button", { name: "Add to bag", exact: true }).click();
   await page.goto("/bag"); await expect(page.locator("#main").getByText("Colour: Green, Cuff size: M")).toBeVisible(); await expect(page.getByLabel("Order total")).toContainText("₹1,800");
 });
 
 test("a sold-out piece cannot be added, pictures enlarge, and recent looks appear", async ({ page }) => {
-  await page.goto("/piece/test-watch"); await expect(page.getByText("Leave your email below")).toBeVisible(); await expect(page.getByRole("button", { name: "Add to bag" })).toHaveCount(0);
+  await page.goto("/piece/test-watch"); await expect(page.getByText("Leave your email below")).toBeVisible(); await expect(page.getByRole("button", { name: "Add to bag", exact: true })).toHaveCount(0);
   await page.goto("/piece/lotus-pendant"); await expect(page.getByRole("region", { name: "You looked at" }).getByText("Test watch")).toBeVisible();
   await page.getByRole("button", { name: /^Enlarge/ }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeVisible(); await page.getByRole("button", { name: "Close enlarged picture" }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeHidden();
   await expect(page.getByRole("region", { name: "Goes well with" }).locator(".card")).toHaveCount(4);
@@ -116,7 +135,7 @@ test("visitors and customers cannot see, buy or change what they should not", as
 
 test("without the server key the shop still works and orders go through WhatsApp", async ({ page, request }) => {
   const at = "http://localhost:3002"; expect((await request.post(`${at}/api/quote`, { data: { items: [] } })).status()).toBe(503);
-  await page.goto(`${at}/piece/test-chain`); await page.getByRole("button", { name: "Add to bag" }).click(); await page.getByRole("dialog").getByRole("link", { name: "Check out" }).click();
+  await page.goto(`${at}/piece/test-chain`); await page.getByRole("button", { name: "Add to bag", exact: true }).click(); await page.getByRole("dialog").getByRole("link", { name: "Check out" }).click();
   await expect(page.getByRole("button", { name: "Write my order in WhatsApp" })).toBeVisible(); await expect(page.getByLabel("Coupon code")).toHaveCount(0);
 });
 

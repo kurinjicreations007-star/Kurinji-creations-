@@ -16,14 +16,14 @@ const webhook = (r: APIRequestContext, event: string, payload: object, secret = 
 const captured = (order_id: string, amount: number, id = `pay_${key().slice(0, 8)}`) => ({ payment: { entity: { id, order_id, amount, currency: "INR", status: "captured" } } });
 const accessible = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
 const fits = async (page: Page) => { for (const width of [320, 390, 768, 1024, 1440]) { await page.setViewportSize({ width, height: 850 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0); } await page.setViewportSize({ width: 390, height: 844 }); };
-const addChain = async (page: Page) => { await page.goto("/piece/test-chain"); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible(); };
+const addChain = async (page: Page) => { await page.goto("/piece/test-chain"); await page.getByRole("button", { name: "Add to bag", exact: true }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible(); };
 const fill = async (page: Page, phone = "98765 43210", pin = "600017") => { await page.getByLabel("Full name").fill("Test Person"); await page.getByLabel("Mobile number").fill(phone); await page.getByLabel("House, street and area").fill("5 Test Street, T Nagar"); await page.getByLabel("Town or city").fill("Chennai"); await page.getByRole("textbox", { name: "PIN code" }).fill(pin); };
 /** Stands in for Razorpay's window. `ways` says what the customer does each time it opens. */
 const razorpay = async (page: Page, ways: string[]) => {
   await page.exposeFunction("customerPays", async (order_id: string) => { const way = ways.shift(); return way === "pay" ? (await page.request.post(`${db}/razorpay/v1/simulate-payment`, { data: { order_id } })).json() : way === "forge" ? { razorpay_order_id: order_id, razorpay_payment_id: "pay_forged", razorpay_signature: "0".repeat(64) } : null; });
   await page.route("https://checkout.razorpay.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: "window.Razorpay = function (o) { this.open = async () => { const a = await window.customerPays(o.order_id); a ? o.handler(a) : o.modal.ondismiss(); }; };" }));
 };
-const signIn = async (page: Page, tab: string) => { await page.goto("/admin"); await page.getByLabel("Email").fill("owner@demo.test"); await page.getByLabel("Password").fill("demo-password-1"); await page.getByRole("button", { name: "Sign in" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: tab }).click(); };
+const signIn = async (page: Page, tab: string) => { await page.goto("/admin"); await page.getByLabel("Email").fill("owner@demo.test"); await page.getByLabel("Password").fill("demo-password-1"); await page.getByRole("button", { name: "Sign in" }).click(); await page.getByRole("button", { name: "Admin screens" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: tab }).click(); };
 let codOrder = 0, paidOrder = 0;
 
 test("the bag drawer, save for later and delivery cost", async ({ page }) => {
@@ -39,7 +39,7 @@ test("a PIN code shows the delivery dates, and is remembered at checkout", async
   await pin.fill("12"); await check.click(); await expect(page.getByText("Enter a 6-digit PIN code.")).toBeVisible();
   await pin.fill("110001"); await check.click(); await expect(page.getByText("We do not deliver to 110001 yet.")).toBeVisible();
   await pin.fill("560001"); await check.click(); await expect(page.getByText(/Arrives between .* Cash on delivery is not available here/)).toBeVisible(); await accessible(page);
-  await page.getByRole("button", { name: "Add to bag" }).click(); await page.getByRole("dialog").getByRole("link", { name: "Check out" }).click(); await expect(page.getByRole("textbox", { name: "PIN code" })).toHaveValue("560001");
+  await page.getByRole("button", { name: "Add to bag", exact: true }).click(); await page.getByRole("dialog").getByRole("link", { name: "Check out" }).click(); await expect(page.getByRole("textbox", { name: "PIN code" })).toHaveValue("560001");
   await expect(page.getByRole("radio", { name: /^Cash on delivery/ })).toBeDisabled(); await page.getByRole("radio", { name: /^Express/ }).check(); await expect(page.getByLabel("Your order")).toContainText("₹1,050");
   await page.getByRole("textbox", { name: "PIN code" }).fill("110001"); await expect(page.getByText("We do not deliver to this PIN code yet.")).toBeVisible(); await expect(page.getByRole("button", { name: /^Pay ₹/ })).toBeDisabled();
 });
@@ -149,7 +149,7 @@ test("the owner sets delivery, PIN codes and coupons, and the shop follows", asy
   await page.getByLabel("Delivery charge in rupees").fill("abc"); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(said).toContainText("enter whole rupees");
   await page.getByLabel("Delivery charge in rupees").fill("75"); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(said).toHaveText("Saved.");
   await page.getByLabel("PIN code or its first digits").fill("110"); await page.getByLabel("Fewest days").fill("5"); await page.getByLabel("Most days").fill("8"); await page.getByRole("button", { name: "Add PIN codes" }).click(); await expect(said).toHaveText("PIN codes starting 110 are saved.");
-  await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: "Coupons" }).click(); await accessible(page); await fits(page);
+  await page.getByRole("button", { name: "Admin screens" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: "Coupons" }).click(); await accessible(page); await fits(page);
   await page.getByLabel("Code", { exact: true }).fill("diwali50"); await page.getByLabel("Kind of discount").selectOption("fixed"); await page.getByLabel("Rupees off").last().fill("50"); await page.getByRole("button", { name: "Add coupon" }).click(); await expect(said).toHaveText("DIWALI50 works now.");
   await addChain(page); await page.goto("/checkout"); await fill(page, "9123456789", "110001"); await page.getByLabel("Coupon code").fill("DIWALI50"); await page.getByRole("button", { name: "Apply" }).click(); await expect(page.getByRole("button", { name: "Pay ₹925" })).toBeEnabled();
 });

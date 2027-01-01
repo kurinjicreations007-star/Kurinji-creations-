@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { typesOf } from "@/data/shop";
 import { search } from "@/lib/search";
 import { forgetSearches, rememberSearch, useStore } from "@/lib/store";
@@ -11,6 +11,8 @@ import { Close, Search } from "./icons";
 import { usePieces } from "./pieces-provider";
 import { Price } from "./price";
 
+const event = "kurinji-search";
+export const openSearch = () => window.dispatchEvent(new Event(event));
 const address = (q: string) => `/shop?${new URLSearchParams({ q })}`;
 
 export function SearchBox() {
@@ -18,10 +20,11 @@ export function SearchBox() {
   const [text, setText] = useState(""), q = useDeferredValue(text.trim());
   const found = useMemo(() => search(pieces, q), [pieces, q]);
   const close = () => box.current?.close(), keep = () => { if (q) { rememberSearch(q); track("search", [], { words: q }); } close(); };
+  useEffect(() => { const open = () => { setText(""); if (!box.current?.open) box.current?.showModal(); }; window.addEventListener(event, open); return () => window.removeEventListener(event, open); }, []);
   const submit = (e: FormEvent) => { e.preventDefault(); const typed = text.trim(); if (!typed) return; rememberSearch(typed); track("search", [], { words: typed }); close(); router.push(address(typed)); };
   return (
     <>
-      <button type="button" className="tool" aria-label="Search" onClick={() => { setText(""); box.current?.showModal(); }}><Search /></button>
+      <button type="button" className="tool" aria-label="Search" onClick={openSearch}><Search /></button>
       <dialog ref={box} className="search" aria-label="Search the shop" onClick={(e) => { if (e.target === box.current) close(); }}>
         <div className="wrap search-in">
           <form role="search" action="/shop" onSubmit={submit}>

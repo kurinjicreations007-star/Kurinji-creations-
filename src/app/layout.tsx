@@ -6,6 +6,8 @@ import "./fonts/rupee.css";
 import "./globals.css";
 import { AccountSync } from "@/components/account-sync";
 import { BagDrawer } from "@/components/bag-drawer";
+import { ChooseSheet } from "@/components/quick-add";
+import { TabBar } from "@/components/tab-bar";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { Tracking } from "@/components/tracking";
@@ -36,6 +38,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {announcement && <p className="announce">{announcement}</p>}
           <Header />
           <main id="main" tabIndex={-1}>{children}</main>
+          <TabBar />
+          <ChooseSheet />
           <BagDrawer />
           <AccountSync />
           <Visit />

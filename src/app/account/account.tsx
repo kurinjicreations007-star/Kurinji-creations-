@@ -30,7 +30,7 @@ export function Account() {
   return (
     <>
       <h1>Your account</h1>
-      <nav className="chips adm-tabs" aria-label="Your account">{tabs.map((t) => <button key={t} type="button" aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{t}</button>)}<Link href="/saved">Saved pieces</Link></nav>
+      <nav className="chips acc-tabs" aria-label="Your account">{tabs.map((t) => <button key={t} type="button" aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{t}</button>)}<Link href="/saved">Saved pieces</Link></nav>
       {tab === "Orders" ? <Orders db={db} /> : tab === "Addresses" ? <Addresses db={db} /> : <Details db={db} user={user} />}
       <p className="muted adm-who">Signed in as {user.email || `+${user.phone}`}. <button type="button" className="textbtn" onClick={() => db.auth.signOut({ scope: "local" })}>Sign out</button></p>
     </>

@@ -11,7 +11,7 @@ const tokenOf = async (r: APIRequestContext, who: string) => (await (await r.pos
 const psql = (name: string, args: string[], input?: string) => execFileSync("psql", ["-h", "/tmp", "-p", "54322", "-U", "postgres", "-d", name, "-v", "ON_ERROR_STOP=1", "-qAt", ...args], { input, encoding: "utf8", maxBuffer: 1e9, stdio: ["pipe", "pipe", "pipe"] }).trim();
 const sql = (q: string, name = "kurinji") => psql(name, ["-c", q]);
 const problems = (r: APIRequestContext, side: string) => get(r, `site_problems?side=eq.${side}&select=place,message,times,sorted_at&order=first_at`) as Promise<{ place: string; message: string; times: number; sorted_at: string | null }[]>;
-const enter = async (page: Page, tab: string, who = "owner") => { await page.goto("/admin"); await page.getByLabel("Email").fill(`${who}@demo.test`); await page.getByLabel("Password").fill(pass); await page.getByRole("button", { name: "Sign in" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: tab, exact: true }).click(); };
+const enter = async (page: Page, tab: string, who = "owner") => { await page.goto("/admin"); await page.getByLabel("Email").fill(`${who}@demo.test`); await page.getByLabel("Password").fill(pass); await page.getByRole("button", { name: "Sign in" }).click(); await page.getByRole("button", { name: "Admin screens" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: tab, exact: true }).click(); };
 const sound = async (page: Page) => {
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
   for (const width of [320, 390, 768, 1024, 1440]) { await page.setViewportSize({ width, height: 850 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0); } await page.setViewportSize({ width: 390, height: 844 });
@@ -22,7 +22,7 @@ const no = (page: Page) => page.evaluate(() => (window as unknown as { no: strin
 test("the security rules block nothing the shop needs", async ({ page }) => {
   await blocked(page); const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   for (const path of ["/", "/piece/test-chain", "/bag", "/checkout", "/account", "/saved", "/help", "/made-to-order", "/contact", "/privacy"]) { await page.goto(path); await page.waitForLoadState("networkidle"); expect(await no(page), path).toEqual([]); }
-  await enter(page, "Overview"); for (const tab of await page.getByRole("navigation", { name: "Manage" }).getByRole("button").allTextContents()) { await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: tab, exact: true }).click(); await page.waitForLoadState("networkidle"); expect(await no(page), tab).toEqual([]); }
+  await enter(page, "Overview"); for (const tab of await page.getByRole("navigation", { name: "Manage" }).getByRole("button").allTextContents()) { await page.getByRole("button", { name: "Admin screens" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: tab, exact: true }).click(); await page.waitForLoadState("networkidle"); expect(await no(page), tab).toEqual([]); }
   expect(errors).toEqual([]);
 });
 

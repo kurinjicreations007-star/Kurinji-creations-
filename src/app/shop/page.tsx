@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { PieceCard } from "@/components/piece-card";
@@ -21,12 +22,12 @@ export default async function Shop(props: Props) {
   const [{ pieces, f, title }, d] = await Promise.all([load(props), getDetails()]), { items, facets, types } = find(pieces, f), shown = items.slice(0, f.page * pageSize);
   const link = (type: string) => toAddress({ q: f.q, type, sort: f.sort, stock: false, offer: false, page: 1 });
   return (
-    <div className="wrap page">
+    <div className="wrap page shop-page">
       {title === "All pieces" && <JsonLd data={{ "@type": "OnlineStore", name: shop.name, url: shop.url, logo: `${shop.url}/brand/logo.webp`, sameAs: [shop.instagram], contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: `+${shop.whatsapp}`, ...(d.email && { email: d.email }) } }} />}
       <h1>{title}</h1>
-      <nav className="chips" aria-label="Type of piece">
-        <Link href={link("")} aria-current={!f.type ? "page" : undefined}>All</Link>
-        {types.map((t) => <Link key={t.slug} href={link(t.slug)} aria-current={f.type === t.slug ? "page" : undefined}>{t.name}</Link>)}
+      <nav className="kinds" aria-label="Type of piece">
+        <Link href={link("")} aria-current={!f.type ? "page" : undefined}><span><Image className="kind-logo" src="/brand/emblem.webp" alt="" width={459} height={300} sizes="4rem" loading="eager" /></span>All</Link>
+        {types.map((t) => <Link key={t.slug} href={link(t.slug)} aria-current={f.type === t.slug ? "page" : undefined}><span><Image src={pieces.find((p) => p.type.slug === t.slug)!.images[0].src} alt="" fill sizes="5rem" loading="eager" /></span>{t.name}</Link>)}
       </nav>
       <Controls filters={f} facets={facets} total={items.length}>
         <h2 className="sr">Pieces</h2>

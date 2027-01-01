@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { occasions, typesOf } from "@/data/shop";
 import { useStore } from "@/lib/store";
-import { Bag, Down, Heart, Person } from "./icons";
+import { Bag, Down, Heart, Lines, Person } from "./icons";
 import { usePieces } from "./pieces-provider";
 import { SearchBox } from "./search-box";
 
@@ -31,22 +31,23 @@ export function Header() {
         </Link>
         <nav className="head-nav" aria-label="Main">
           <div className="has-menu" ref={menu}>
-            <Link href="/shop" aria-current={here("/shop")} onClick={close}>Shop</Link>
-            <button ref={toggle} type="button" aria-label="Types and occasions" aria-expanded={open} aria-controls="shop-menu" onClick={() => setOpen(!open)}><Down /></button>
+            <Link className="on-wide" href="/shop" aria-current={here("/shop")} onClick={close}>Shop</Link>
+            <button ref={toggle} type="button" aria-label="Menu" aria-expanded={open} aria-controls="shop-menu" onClick={() => setOpen(!open)}><Lines /><Down /></button>
             <div id="shop-menu" className="menu" hidden={!open}>
               <div className="wrap">
                 <div><h2>By type</h2><ul>{typesOf(pieces).map((t) => <li key={t.slug}><Link href={`/shop?type=${t.slug}`} onClick={close}>{t.name}</Link></li>)}</ul></div>
                 <div><h2>By occasion</h2><ul>{occasions.filter((o) => pieces.some((p) => p.occasions.includes(o))).map((o) => <li key={o}><Link href={`/shop?occasion=${o}`} onClick={close}>{o}</Link></li>)}</ul></div>
+                <div className="menu-more"><h2>More</h2><ul>{[...links, ["/contact", "Contact"]].map(([href, label]) => <li key={href}><Link href={href} onClick={close}>{label}</Link></li>)}</ul></div>
               </div>
             </div>
           </div>
-          {links.map(([href, label]) => <Link key={href} href={href} aria-current={here(href)}>{label}</Link>)}
+          {links.map(([href, label]) => <Link className="on-wide" key={href} href={href} aria-current={here(href)}>{label}</Link>)}
         </nav>
         <div className="head-tools">
           <SearchBox />
           <Link href="/account" aria-current={here("/account")} aria-label="Your account"><Person /></Link>
-          <Link href="/saved" aria-current={here("/saved")} aria-label={`Saved pieces, ${savedPieces.length}`}><Heart />{savedPieces.length > 0 && <span className="count">{savedPieces.length}</span>}</Link>
-          <Link href="/bag" aria-current={here("/bag")} aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />{count > 0 && <span className="count">{count}</span>}</Link>
+          <Link className="on-wide" href="/saved" aria-current={here("/saved")} aria-label={`Saved pieces, ${savedPieces.length}`}><Heart />{savedPieces.length > 0 && <span className="count">{savedPieces.length}</span>}</Link>
+          <Link className="on-wide" href="/bag" aria-current={here("/bag")} aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />{count > 0 && <span className="count">{count}</span>}</Link>
         </div>
       </div>
     </header>
