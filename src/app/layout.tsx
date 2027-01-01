@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import "@fontsource/marcellus/latin-400.css";
 import "@fontsource-variable/montserrat/wght.css";
 import "./globals.css";
+import { AccountSync } from "@/components/account-sync";
 import { BagDrawer } from "@/components/bag-drawer";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
@@ -28,6 +29,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <Header />
           <main id="main" tabIndex={-1}>{children}</main>
           <BagDrawer />
+          <AccountSync />
         </PiecesProvider>
         <Footer />
       </body>

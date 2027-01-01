@@ -1,21 +1,24 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { gstinOk } from "@/lib/invoice";
+import { states } from "@/lib/order";
 import { db, explain, must, refreshShop } from "./db";
 
 export type Keys = { orders: boolean; online: boolean };
 type Ship = { standard_paise: number | null; free_above_paise: number | null; express_paise: number | null };
 type Cod = { enabled: boolean; fee_paise: number | null; max_order_paise: number | null };
+type Business = { name: string; address: string; state: string; gstin: string };
 type Pin = { prefix: string; min_days: number; max_days: number; cod: boolean; express: boolean; is_active: boolean };
 const show = (p?: number | null) => (p == null ? "" : String(p / 100));
 /** Whole rupees as paise, or null when left empty. */
 export const amount = (v: FormDataEntryValue | null, name: string) => { const s = String(v ?? "").replace(/[,\s₹]/g, ""); if (!s) return null; if (!/^\d{1,7}$/.test(s)) throw { code: "P0001", message: `${name}: enter whole rupees, for example 60.` }; return Number(s) * 100; };
 
 export function Settings({ keys }: { keys: Keys }) {
-  const [ship, setShip] = useState<Ship>(), [cod, setCod] = useState<Cod>(), [pins, setPins] = useState<Pin[]>([]), [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
+  const [ship, setShip] = useState<Ship>(), [cod, setCod] = useState<Cod>(), [biz, setBiz] = useState<Business>(), [pins, setPins] = useState<Pin[]>([]), [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
   const read = async () => {
-    const [s, p] = await Promise.all([db.from("store_settings").select("key,value").in("key", ["shipping", "cod"]), db.from("serviceable_pincodes").select("*").order("prefix")]);
+    const [s, p] = await Promise.all([db.from("store_settings").select("key,value").in("key", ["shipping", "cod", "business"]), db.from("serviceable_pincodes").select("*").order("prefix")]);
     if (s.error ?? p.error) throw s.error ?? p.error;
-    setShip(s.data!.find((r) => r.key === "shipping")?.value); setCod(s.data!.find((r) => r.key === "cod")?.value); setPins(p.data as Pin[]);
+    setShip(s.data!.find((r) => r.key === "shipping")?.value); setCod(s.data!.find((r) => r.key === "cod")?.value); setBiz(s.data!.find((r) => r.key === "business")?.value); setPins(p.data as Pin[]);
   };
   useEffect(() => { read().catch((e) => setMsg({ text: explain(e), bad: true })); }, []);
   const run = async (job: () => Promise<string>) => { try { const text = await job(); await read(); setMsg({ text: (await refreshShop()) ? text : `${text} The shop will show it within five minutes.` }); } catch (e) { setMsg({ text: explain(e as Error), bad: true }); } };
@@ -27,6 +30,14 @@ export function Settings({ keys }: { keys: Keys }) {
       const c = { ...cod, enabled: f.get("cod") === "on", fee_paise: amount(f.get("fee"), "Cash on delivery fee") ?? 0, max_order_paise: amount(f.get("max"), "Largest order") ?? 0 };
       if (c.enabled && !c.max_order_paise) throw { code: "P0001", message: "Enter the largest order you accept with cash on delivery." };
       await write("shipping", s); await write("cod", c); return "Saved.";
+    });
+  };
+  const saveBiz = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const f = new FormData(e.currentTarget), v = (k: string) => String(f.get(k) ?? "").trim(), value = { name: v("bizname"), address: v("bizaddress"), state: v("bizstate"), gstin: v("gstin").toUpperCase() };
+    void run(async () => {
+      if (value.name.length < 2) throw { code: "P0001", message: "Enter the name for your invoices." };
+      if (value.gstin && !gstinOk(value.gstin)) throw { code: "P0001", message: "A GSTIN has 15 letters and digits, for example 33ABCDE1234F1Z5. Leave it empty if you do not have one." };
+      await must(db.from("store_settings").update({ value, updated_at: new Date().toISOString() }).eq("key", "business").select("key")); return "Invoice details saved.";
     });
   };
   const addPin = (e: FormEvent<HTMLFormElement>) => {
@@ -54,6 +65,16 @@ export function Settings({ keys }: { keys: Keys }) {
           <label className="adm-check"><input type="checkbox" name="cod" defaultChecked={cod.enabled} />Accept cash on delivery</label>
           <div className="fields">{field("fee", "Extra fee in rupees", show(cod.fee_paise))}{field("max", "Largest order in rupees", show(cod.max_order_paise), "Bigger orders must be paid online.")}</div></fieldset>
         <div className="adm-save"><button className="btn">Save</button></div>
+      </form>}
+      {biz && <form className="adm-form stack" onSubmit={saveBiz} noValidate>
+        <h2>Your details on invoices</h2><p className="lead">An invoice is made when you mark an order as sent, and keeps the details of that day.{!biz.address && " Add your address before you send the first order."}</p>
+        <div className="fields">
+          <div className="field"><label htmlFor="bizname">Business name</label><input id="bizname" name="bizname" maxLength={100} defaultValue={biz.name} /></div>
+          <div className="field"><label htmlFor="gstin">GSTIN (optional)</label><input id="gstin" name="gstin" maxLength={15} autoCapitalize="characters" defaultValue={biz.gstin} aria-describedby="gstin-n" /><p className="muted" id="gstin-n">Without it, invoices show no tax.</p></div>
+          <div className="field wide"><label htmlFor="bizaddress">Business address</label><textarea id="bizaddress" name="bizaddress" rows={3} maxLength={300} defaultValue={biz.address} /></div>
+          <div className="field"><label htmlFor="bizstate">Business state</label><select id="bizstate" name="bizstate" defaultValue={biz.state}>{states.map((s) => <option key={s}>{s}</option>)}</select></div>
+        </div>
+        <div><button className="btn btn-line">Save invoice details</button></div>
       </form>}
       <section className="adm-form"><h2>PIN codes you deliver to</h2>
         <p className="lead">{pins.length ? "Customers outside this list cannot order. The longest match counts, so 600 can differ from 6." : "The list is empty, so you deliver everywhere in India and no dates are shown. Once you add one, only the PIN codes in the list can order."}</p>

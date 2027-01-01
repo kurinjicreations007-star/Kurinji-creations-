@@ -8,8 +8,8 @@ import type { Piece, Variant } from "@/data/shop";
 export type Line = { slug: string; option?: string; qty: number };
 /** The private link to an order placed from this browser. */
 export type Placed = { id: string; token: string; number: number };
-type Saved = { bag: Line[]; later: Line[]; saved: string[]; seen: string[]; searches: string[]; pin: string; coupon: string; orders: Placed[] };
-const KEY = "kurinji-v1", empty: Saved = { bag: [], later: [], saved: [], seen: [], searches: [], pin: "", coupon: "", orders: [] };
+type Saved = { bag: Line[]; later: Line[]; saved: string[]; seen: string[]; searches: string[]; pin: string; coupon: string; orders: Placed[]; /** The account whose saved pieces these are. */ owner: string };
+const KEY = "kurinji-v1", empty: Saved = { bag: [], later: [], saved: [], seen: [], searches: [], pin: "", coupon: "", orders: [], owner: "" };
 export const MAX_QTY = 10;
 let state: Saved | null = null;
 const listeners = new Set<() => void>();
@@ -23,7 +23,7 @@ function clean(raw: unknown): Saved {
   const strings = (v: unknown) => (Array.isArray(v) ? v : []).filter((s): s is string => typeof s === "string");
   return { bag: list(r.bag), later: list(r.later), pin: /^\d{6}$/.test(r.pin ?? "") ? r.pin! : "", coupon: typeof r.coupon === "string" ? r.coupon.slice(0, 40) : "",
     orders: (Array.isArray(r.orders) ? r.orders : []).filter((o) => typeof o?.id === "string" && typeof o.token === "string" && Number(o.number)).slice(0, 5),
-    saved: strings(r.saved), seen: strings(r.seen).slice(0, 12), searches: strings(r.searches).slice(0, 6) };
+    owner: typeof r.owner === "string" ? r.owner : "", saved: strings(r.saved), seen: strings(r.seen).slice(0, 12), searches: strings(r.searches).slice(0, 6) };
 }
 /** The piece and choice a bag line stands for, or nothing if it is gone or sold out. Bags from before sizes had ids hold the size itself. */
 function available(l: Line, pieces: Piece[]): { piece: Piece; variant?: Variant; price: number; stock: number } | undefined {
@@ -70,6 +70,11 @@ export const backToBag = (line: Line) => { dropLater(line); addToBag(line.slug, 
 export const setPin = (pin: string) => { if (read().pin !== pin) write({ ...read(), pin }); };
 export const setCoupon = (coupon: string) => write({ ...read(), coupon });
 export const rememberOrder = (o: Placed) => { const s = read(); write({ ...s, orders: [o, ...s.orders.filter((x) => x.id !== o.id)].slice(0, 5) }); };
+export const forgetOrder = (id: string) => write({ ...read(), orders: read().orders.filter((o) => o.id !== id) });
+export const savedNow = () => read();
+export const setSaved = (owner: string, saved: string[]) => write({ ...read(), owner, saved });
+/** After signing out, nothing from the account stays on this device. */
+export const forgetAccount = () => { if (read().owner) write({ ...read(), owner: "", saved: [] }); };
 export const toggleSaved = (slug: string) => {
   const s = read();
   write({ ...s, saved: s.saved.includes(slug) ? s.saved.filter((x) => x !== slug) : [slug, ...s.saved] });

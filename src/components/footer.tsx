@@ -19,6 +19,7 @@ export async function Footer() {
           <ul>
             <li><a href={whatsappLink("Hello Kurinji Creations, I have a question.")} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
             <li><a href={shop.instagram} target="_blank" rel="noopener noreferrer">Instagram</a></li>
+            <li><Link href="/account">Your account and orders</Link></li>
             <li><Link href="/made-to-order">Made to order</Link></li>
             <li><Link href="/help">Ordering, sizes and care</Link></li>
           </ul>

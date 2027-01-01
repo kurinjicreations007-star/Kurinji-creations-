@@ -2,7 +2,7 @@ import { revalidateTag } from "next/cache";
 import { check, phoneDigits, type Delivery } from "@/lib/order";
 import { piecesTag } from "@/lib/pieces";
 import { canPayOnline, createPayment, payDetails } from "@/lib/razorpay";
-import { admin, bagItems, body, handle, HttpError, json, limit, rpc, str } from "@/lib/server";
+import { admin, bagItems, body, handle, HttpError, json, limit, rpc, str, userOf } from "@/lib/server";
 
 type Placed = { id: string; order_number: number; total_paise: number; access_token: string; payment_method: string; razorpay_order_id?: string | null; payment_status: string };
 
@@ -16,13 +16,14 @@ export const POST = handle(async (req) => {
   await limit(req, "order", 20, 900);
   if (online && !canPayOnline()) throw new HttpError(503, "Online payment is not available right now.");
   // Stock held for payments nobody finished goes back first, so it can be bought now.
+  const user = await userOf(req);
   await rpc("expire_unpaid_orders", {});
-  const o = await rpc<Placed>("place_order", { p_user: null, p_verified_phone: null, p: {
+  const o = await rpc<Placed>("place_order", { p_user: user, p_verified_phone: null, p: {
     idempotency_key: key, items, payment_method: online ? "razorpay" : "cod", coupon: str(b.coupon, 40), delivery: b.delivery === "express" ? "express" : "standard", note: d.note, expected_total_paise: b.expected,
     address: { name: d.name, phone: phoneDigits(d.phone), email: d.email, line1: d.address, city: d.city, state: d.state, pincode: d.pin },
   } });
   revalidateTag(piecesTag, { expire: 0 }); // the shop shows the new stock
-  const base = { id: o.id, token: o.access_token, number: o.order_number };
+  const base = { id: o.id, token: o.access_token, number: o.order_number, mine: !!user };
   if (o.payment_method === "cod" || o.payment_status === "paid") return json({ ...base, placed: true });
   let ref = o.razorpay_order_id;
   if (!ref) {

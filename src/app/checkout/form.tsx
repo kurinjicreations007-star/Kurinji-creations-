@@ -1,10 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AddressFields } from "@/components/address-fields";
 import { SampleNote } from "@/components/sample-note";
 import { rupees, whatsappLink } from "@/data/shop";
-import { arrives, check, orderMessage, phoneDigits, states, type Delivery, type Quote } from "@/lib/order";
+import { accountHeader, customer, saveAddress, signedInHere, type Customer } from "@/lib/account";
+import { placeOf, samePlace } from "@/lib/address";
+import { arrives, check, orderMessage, phoneDigits, type Delivery, type Quote } from "@/lib/order";
 import { pay, post, type PayDetails } from "@/lib/pay";
 import type { Selling } from "@/lib/selling";
 import { emptyBag, rememberOrder, setCoupon, setPin, useStore } from "@/lib/store";
@@ -12,7 +15,7 @@ import { emptyBag, rememberOrder, setCoupon, setPin, useStore } from "@/lib/stor
 const blank: Delivery = { name: "", phone: "", email: "", address: "", city: "", state: "Tamil Nadu", pin: "", note: "" };
 const order: (keyof Delivery)[] = ["name", "phone", "email", "address", "city", "pin", "state"];
 const money = (paise: number) => rupees(paise / 100);
-type Placed = { id: string; token: string; number: number; placed: boolean; pay: PayDetails };
+type Placed = { id: string; token: string; number: number; placed: boolean; mine: boolean; pay: PayDetails };
 
 export function CheckoutForm({ selling }: { selling: Selling }) {
   const { ready, lines, total, pin, coupon } = useStore(), router = useRouter();
@@ -20,17 +23,21 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
   const [quote, setQuote] = useState<Quote>(), [quoted, setQuoted] = useState(""), [again, setAgain] = useState(0), [problem, setProblem] = useState(""), [busy, setBusy] = useState(""), [code, setCode] = useState("");
   const [method, setMethod] = useState<"razorpay" | "cod">(selling.online ? "razorpay" : "cod"), [delivery, setDelivery] = useState<"standard" | "express">("standard"), [chat, setChat] = useState(false);
   const attempt = useRef<{ body: string; key: string }>(undefined);
-  const d: Delivery = { ...blank, pin, ...typed }, sample = lines.some((l) => l.piece.sample), online = selling.orders && !sample && !chat;
+  const [who, setWho] = useState<Customer>(), [chosen, setChosen] = useState(""), [keep, setKeep] = useState(true);
+  const from = who?.addresses.find((a) => a.id === chosen);
+  // What was typed wins, then the address picked from the account, then what is known about the customer.
+  const d: Delivery = { ...blank, pin, ...(who && { name: who.profile.name, phone: who.profile.phone, email: who.email }), ...(from && placeOf(from)), ...typed }, sample = lines.some((l) => l.piece.sample), online = selling.orders && !sample && !chat;
   const items = useMemo(() => lines.map((l) => ({ product_id: l.piece.id, variant_id: l.variant?.id ?? null, quantity: l.qty })), [lines]);
   const phone = /^[6-9]\d{9}$/.test(phoneDigits(d.phone)) ? phoneDigits(d.phone) : "";
   const ask = online && items.length ? JSON.stringify({ items, coupon, pincode: /^\d{6}$/.test(d.pin) ? d.pin : "", delivery, payment_method: method, phone: coupon ? phone : "" }) : "";
+  useEffect(() => { if (signedInHere()) customer().then((c) => { if (c) { setWho(c); setChosen(c.addresses[0]?.id ?? ""); } }, () => undefined); }, []);
   // The database works out the bill again whenever something that affects it changes.
   useEffect(() => {
     if (!ask) return;
     let old = false;
-    const t = setTimeout(() => post<Quote>("/api/quote", JSON.parse(ask)).then((q) => { if (!old) { setQuote(q); setQuoted(ask); setProblem((p) => (p.startsWith("Prices:") ? "" : p)); } }, (e: Error) => { if (!old) setProblem(`Prices: ${e.message}`); }), 200);
+    const t = setTimeout(() => (coupon ? accountHeader() : Promise.resolve({})).then((h) => post<Quote>("/api/quote", JSON.parse(ask), h)).then((q) => { if (!old) { setQuote(q); setQuoted(ask); setProblem((p) => (p.startsWith("Prices:") ? "" : p)); } }, (e: Error) => { if (!old) setProblem(`Prices: ${e.message}`); }), 200);
     return () => { old = true; clearTimeout(t); };
-  }, [ask, again]);
+  }, [ask, again, coupon]);
   useEffect(() => { if (/^\d{6}$/.test(d.pin)) setPin(d.pin); }, [d.pin]);
   useEffect(() => { if (!quote) return; if (!quote.express_available) setDelivery("standard"); if (!quote.cod_available && selling.online) setMethod("razorpay"); }, [quote, selling.online]);
 
@@ -47,7 +54,8 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     </div>
   );
 
-  const set = (k: keyof Delivery) => (e: { target: { value: string } }) => { setTyped({ ...typed, [k]: e.target.value }); if (errors[k]) setErrors({ ...errors, [k]: undefined }); };
+  const set = (k: keyof Delivery, v: string) => { setTyped({ ...typed, [k]: v }); if (errors[k]) setErrors({ ...errors, [k]: undefined }); };
+  const newAddress = !!who && !who.addresses.some((a) => samePlace(a, d));
   const fresh = quoted === ask ? quote : undefined;
   const place = async () => {
     if (busy || !fresh) return;
@@ -56,9 +64,11 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     if (attempt.current?.body !== same) attempt.current = { body: same, key: crypto.randomUUID() };
     setBusy("Placing your order…"); setProblem("");
     let o: Placed;
-    try { o = await post<Placed>("/api/order", { ...body, key: attempt.current.key }); }
+    try { o = await post<Placed>("/api/order", { ...body, key: attempt.current.key }, await accountHeader()); }
     catch (e) { setProblem((e as Error).message); setBusy(""); setAgain(again + 1); return; }
-    rememberOrder({ id: o.id, token: o.token, number: o.number });
+    // An order in an account is found there, so a shared computer does not keep it.
+    if (!o.mine) rememberOrder({ id: o.id, token: o.token, number: o.number });
+    if (o.mine && newAddress && keep) void saveAddress(d).catch(() => undefined);
     let state = "paid";
     // Whatever happens in the payment window, the order exists and its page can open the payment again.
     if (!o.placed) { setBusy("Waiting for your payment…"); state = await pay(o.id, o.token, o.pay).catch(() => "closed"); }
@@ -75,9 +85,6 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     const url = whatsappLink(orderMessage(ref, lines, d));
     setSent({ ref, url }); window.open(url, "_blank", "noopener,noreferrer"); window.scrollTo(0, 0);
   };
-  const aria = (k: keyof Delivery) => ({ id: k, name: k, "aria-invalid": !!errors[k], "aria-describedby": errors[k] ? `${k}-e` : undefined });
-  const err = (k: keyof Delivery) => errors[k] && <p className="error" id={`${k}-e`}>{errors[k]}</p>;
-  const field = (k: keyof Delivery, label: string, p: InputHTMLAttributes<HTMLInputElement>) => <div className="field"><label htmlFor={k}>{label}</label><input {...aria(k)} {...p} value={d[k]} onChange={set(k)} />{err(k)}</div>;
   const radio = (name: string, on: boolean, pick: () => void, title: string, note: string, off = false) => <label className={off ? "pick off" : "pick"}><input type="radio" name={name} checked={on} disabled={off} onChange={pick} /><span>{title}<span className="muted">{note}</span></span></label>;
   const problems = quote?.problems ?? [], payable = method === "cod" ? quote?.cod_available : selling.online;
 
@@ -85,15 +92,12 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     <form className="two" onSubmit={submit} noValidate>
       <div className="stack">
         <h2 className="step">Delivery address</h2>
+        {who ? who.addresses.length > 0 && <div className="field"><label htmlFor="which">Deliver to</label><select id="which" value={chosen} onChange={(e) => { setChosen(e.target.value); setTyped({ note: d.note, email: d.email, ...(!e.target.value && { name: d.name, phone: d.phone, address: "", city: "", pin: "" }) }); setErrors({}); }}>{who.addresses.map((a) => <option key={a.id} value={a.id}>{a.name}, {a.address.split("\n")[0].slice(0, 40)}, {a.city}</option>)}<option value="">Another address</option></select></div>
+          : <p className="muted">Have an account? <Link href="/account">Sign in</Link> to fill this in. You can also order without one.</p>}
         <div className="fields">
-          {field("name", "Full name", { autoComplete: "name" })}
-          {field("phone", "Mobile number", { autoComplete: "tel", type: "tel", inputMode: "tel" })}
-          {online && <div className="wide">{field("email", "Email (optional)", { autoComplete: "email", type: "email" })}</div>}
-          <div className="field wide"><label htmlFor="address">House, street and area</label><textarea {...aria("address")} rows={2} maxLength={300} autoComplete="street-address" value={d.address} onChange={set("address")} />{err("address")}</div>
-          {field("city", "Town or city", { autoComplete: "address-level2" })}
-          {field("pin", "PIN code", { autoComplete: "postal-code", inputMode: "numeric", maxLength: 6 })}
-          <div className="field wide"><label htmlFor="state">State</label><select {...aria("state")} autoComplete="address-level1" value={d.state} onChange={set("state")}>{states.map((s) => <option key={s}>{s}</option>)}</select>{err("state")}</div>
-          <div className="field wide"><label htmlFor="note">Note for us (optional)</label><textarea id="note" name="note" rows={2} maxLength={400} value={d.note} onChange={set("note")} /></div>
+          <AddressFields d={d} errors={errors} set={set} email={online} />
+          <div className="field wide"><label htmlFor="note">Note for us (optional)</label><textarea id="note" name="note" rows={2} maxLength={400} value={d.note} onChange={(e) => set("note", e.target.value)} /></div>
+          {online && newAddress && <label className="adm-check wide"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Keep this address in my account</label>}
         </div>
         {online && <>
           {quote?.express_available && <fieldset className="picks"><legend>Delivery</legend>

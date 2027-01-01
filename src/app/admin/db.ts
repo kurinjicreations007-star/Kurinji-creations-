@@ -19,11 +19,11 @@ type VariantRow = { id: string; colour: string | null; size: string | null; pric
 export type Row = {
   id: string; slug: string; name: string; category_id: string | null; short_description: string | null; description: string | null; price_paise: number; compare_at_price_paise: number | null;
   stock_quantity: number; low_stock_threshold: number; colour: string | null; material: string | null; dimensions: string | null; weight_grams: number | null; care_instructions: string | null; video_url: string | null;
-  audience: string; occasions: string[]; tags: string[]; size_label: string | null; is_sample: boolean; is_active: boolean; approval_status: string; position: number;
+  audience: string; occasions: string[]; tags: string[]; size_label: string | null; is_sample: boolean; is_active: boolean; approval_status: string; position: number; gst_bps: number; hsn_code: string | null; return_days: number;
   product_images: { image_url: string; alt_text: string | null; sort_order: number }[]; product_variants: VariantRow[];
 };
 export type Category = { id: string; name: string; parent_id: string | null };
-const columns = "id,slug,name,category_id,short_description,description,price_paise,compare_at_price_paise,stock_quantity,low_stock_threshold,colour,material,dimensions,weight_grams,care_instructions,video_url,audience,occasions,tags,size_label,is_sample,is_active,approval_status,position,product_images(image_url,alt_text,sort_order),product_variants(id,colour,size,price_paise,stock_quantity,sort_order)";
+const columns = "id,slug,name,category_id,short_description,description,price_paise,compare_at_price_paise,stock_quantity,low_stock_threshold,colour,material,dimensions,weight_grams,care_instructions,video_url,audience,occasions,tags,size_label,is_sample,is_active,approval_status,position,gst_bps,hsn_code,return_days,product_images(image_url,alt_text,sort_order),product_variants(id,colour,size,price_paise,stock_quantity,sort_order)";
 
 /** Samples are never switched on in the database, so nothing can sell them; showing one is a separate mark. */
 export const isShown = (r: Row) => r.approval_status === "approved" && (r.is_active || r.is_sample) && r.product_images.length > 0;

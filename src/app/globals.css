@@ -44,16 +44,18 @@ main:focus { outline: none; }
 
 /* Header */
 .head { position: sticky; top: 0; z-index: 10; background: var(--midnight); border-bottom: 1px solid var(--line); }
-.head-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; padding-block: .6rem; }
-.brand { display: flex; align-items: center; gap: .7rem; text-decoration: none; }
-.brand-emblem { height: 2.9rem; width: auto; }
-.brand-word { height: 2.7rem; width: auto; }
+.head-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: .5rem; padding-block: .6rem; }
+.brand { display: flex; align-items: center; gap: .5rem; text-decoration: none; }
+/* On narrow phones the logo gives way to the four buttons beside it. */
+.brand { --h: min(2.9rem, (100vw - 13.6rem) / 4.2); }
+.brand-emblem { height: var(--h); width: auto; }
+.brand-word { height: calc(var(--h) * .93); width: auto; }
 .head-nav { order: 3; flex: 1 0 100%; display: flex; gap: 1.6rem; font-size: .95rem; }
 .head-nav a { display: flex; align-items: center; min-height: 2.6rem; text-decoration: none; color: var(--silver); }
 .head-nav a:hover { color: var(--stone); }
 .head-nav a[aria-current] { color: var(--stone); box-shadow: inset 0 -2px var(--lapis); }
 .head-tools { margin-left: auto; display: flex; gap: .2rem; margin-right: -.6rem; }
-.head-tools > a, .tool { position: relative; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; }
+.head-tools > a, .tool { position: relative; display: grid; place-items: center; width: 2.55rem; height: 2.8rem; }
 .tool { flex: none; padding: 0; border: 0; background: none; }
 .count { position: absolute; top: .1rem; right: 0; min-width: 1.2rem; padding-inline: .3rem; border-radius: 1rem; background: var(--stone); color: var(--midnight); font-size: .75rem; font-weight: 700; line-height: 1.2rem; text-align: center; }
 .has-menu { display: flex; align-items: center; }
@@ -342,3 +344,17 @@ address { font-style: normal; color: var(--silver); }
 @media (min-width: 60rem) { .adm-orders > li { grid-template-columns: 1fr 1.2fr 1.2fr 1.3fr; gap: 2rem; } }
 .adm-rows { margin-bottom: 1.8rem; max-width: 48rem; } .adm-rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1.6rem; padding-block: .5rem; border-top: 1px solid var(--line); }
 .adm-form .lead { margin-block: .6rem 1.2rem; font-size: 1rem; }
+
+/* Account */
+.sign-more { display: flex; flex-wrap: wrap; gap: 0 1.6rem; margin-top: .4rem; }
+.acc-orders > li { display: grid; gap: 1rem; padding-block: 2rem; border-top: 1px solid var(--line); max-width: 48rem; } .acc-orders > li:first-child { border-top: 0; padding-top: .5rem; }
+.acc-head h2 { font-size: 1.5rem; margin-bottom: .3rem; } .acc-orders .lines li { grid-template-columns: 5rem 1fr; border-bottom: 0; padding-block: .6rem; }
+.acc-places { display: grid; gap: 1.6rem 2.5rem; margin-bottom: 1.8rem; } @media (min-width: 48rem) { .acc-places { grid-template-columns: 1fr 1fr; } } .acc-places li { padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.acc-details { display: grid; gap: 3rem; } .chips a.textbtn { text-decoration: none; }
+.adm-return { display: grid; gap: .8rem; justify-items: start; width: 100%; max-width: 22rem; padding: 1.1rem; background: var(--velvet); } .adm-return label:not(.adm-check) { width: 100%; }
+/* Invoice: dark ink on white, on screen and on paper */
+.invoice { max-width: 56rem; margin-top: 1.6rem; padding: clamp(1.2rem, 4vw, 3rem); background: #fff; color: #050d26; } .invoice h1 { font-size: 2rem; margin-bottom: .6rem; } .invoice h2 { font-size: 1.2rem; margin-bottom: .3rem; }
+.invoice header { display: flex; justify-content: space-between; gap: 1.5rem; } .invoice header p { white-space: nowrap; font-size: .925rem; } .invoice header img { width: 5.5rem; height: auto; align-self: start; padding: .5rem; background: var(--midnight); } .invoice header div { text-align: right; }
+.inv-who { display: grid; gap: 1.5rem; margin-block: 2rem; } @media (min-width: 40rem) { .inv-who { grid-template-columns: 1fr 1fr; } }
+.inv-scroll { overflow-x: auto; margin-bottom: 1.5rem; } .invoice table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; } .invoice th, .invoice td { padding: .6rem .5rem; border-bottom: 1px solid #c4ccdc; text-align: right; white-space: nowrap; font-weight: 400; } .invoice tr > :first-child { text-align: left; white-space: normal; min-width: 9rem; padding-left: 0; } .invoice thead th { color: inherit; } .invoice thead th, .invoice tfoot * { font-weight: 600; }
+@media print { @page { margin: 14mm; } html, body { background: #fff; } .head, .foot, .skip, .no-print, .drawer { display: none !important; } .page { padding: 0; } .invoice { max-width: none; margin: 0; padding: 0; } .invoice header img { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .inv-scroll { overflow: visible; } }

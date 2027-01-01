@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { supabaseUrl } from "./supabase";
+import { supabaseKey, supabaseUrl } from "./supabase";
 
 /** Everything here uses the secret key, so it runs only on the server. Without the key the shop still works and takes orders on WhatsApp. */
 const secret = () => process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "";
@@ -59,6 +59,14 @@ export function bagItems(v: unknown) {
     if (!isId(i?.product_id) || (i.variant_id != null && !isId(i.variant_id)) || !Number.isInteger(q) || q < 1 || q > 10) throw new HttpError(400, "Your bag could not be read.");
     return { product_id: i.product_id, variant_id: i.variant_id ?? null, quantity: q };
   });
+}
+
+/** The signed-in customer behind a request, or nobody. The sign-in service checks it; a bad or old one never stops an order. */
+export async function userOf(req: Request): Promise<string | null> {
+  const authorization = req.headers.get("authorization") ?? "";
+  if (!/^Bearer eyJ/.test(authorization)) return null;
+  const user = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: { apikey: supabaseKey, authorization }, cache: "no-store", signal: AbortSignal.timeout(8_000) }).then((r) => (r.ok ? r.json() : null), () => null);
+  return isId(user?.id) ? user.id : null;
 }
 
 export type OrderRow = {

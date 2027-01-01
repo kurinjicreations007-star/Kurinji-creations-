@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { occasions, typesOf } from "@/data/shop";
 import { useStore } from "@/lib/store";
-import { Bag, Down, Heart } from "./icons";
+import { Bag, Down, Heart, Person } from "./icons";
 import { usePieces } from "./pieces-provider";
 import { SearchBox } from "./search-box";
 
@@ -44,6 +44,7 @@ export function Header() {
         </nav>
         <div className="head-tools">
           <SearchBox />
+          <Link href="/account" aria-current={here("/account")} aria-label="Your account"><Person /></Link>
           <Link href="/saved" aria-current={here("/saved")} aria-label={`Saved pieces, ${savedPieces.length}`}><Heart />{savedPieces.length > 0 && <span className="count">{savedPieces.length}</span>}</Link>
           <Link href="/bag" aria-current={here("/bag")} aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />{count > 0 && <span className="count">{count}</span>}</Link>
         </div>

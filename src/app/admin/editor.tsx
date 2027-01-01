@@ -14,7 +14,7 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
   const [f, setF] = useState({
     name: row?.name ?? "", category: row?.category_id ?? "", price: paise(row?.price_paise), mrp: paise(row?.compare_at_price_paise), stock: String(row?.stock_quantity ?? 1), low: String(row?.low_stock_threshold ?? 3),
     summary: row?.short_description ?? "", details: row?.description ?? "", colour: row?.colour ?? "", material: row?.material ?? "", dimensions: row?.dimensions ?? "", weight: String(row?.weight_grams ?? ""), care: row?.care_instructions ?? "", video: row?.video_url ?? "",
-    audience: row?.audience ?? "everyone", tags: row?.tags.join(", ") ?? "", sizeLabel: row?.size_label ?? "Size",
+    audience: row?.audience ?? "everyone", tags: row?.tags.join(", ") ?? "", sizeLabel: row?.size_label ?? "Size", gst: String((row?.gst_bps ?? 0) / 100), hsn: row?.hsn_code ?? "", returns: String(row?.return_days ?? 7),
   });
   const [suits, setSuits] = useState<string[]>(row?.occasions ?? []), [sample, setSample] = useState(row?.is_sample ?? false);
   const [photos, setPhotos] = useState<Photo[]>(row?.product_images.map((i) => ({ src: i.image_url, alt: i.alt_text ?? "" })) ?? []);
@@ -52,6 +52,9 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
       seen.add(key);
     }
     if (weight !== null && !(weight >= 1)) return fail("Enter the weight in grams, or leave it empty.", "weight");
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(f.gst.trim()) || Number(f.gst) > 40) return fail("Enter the GST rate as a number, for example 3. Enter 0 for none.", "gst");
+    if (f.hsn.trim() && !/^\d{4,8}$/.test(f.hsn.trim())) return fail("An HSN code has 4 to 8 digits. Leave it empty if you do not know it.", "hsn");
+    if (!(number(f.returns) <= 60)) return fail("Enter the days from 0 to 60. 0 means it cannot be returned.", "returns");
     if (f.video.trim() && !/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(f.video.trim())) return fail("Paste a YouTube link, or leave it empty.", "video");
     setBusy(true); setError("");
     const uploaded: string[] = [];
@@ -66,7 +69,7 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
       await saveProduct(row?.id ?? null, {
         name, category_id: f.category, price_paise: price * 100, compare_at_price_paise: mrp === null || mrp === price ? null : mrp * 100, short_description: text(f.summary), description: text(split(f.details, /\n/).join("\n")),
         colour: text(f.colour), material: text(f.material), dimensions: text(f.dimensions), weight_grams: weight, care_instructions: text(f.care), video_url: text(f.video), audience: f.audience, occasions: suits, tags: split(f.tags, /,/).slice(0, 20),
-        size_label: choices.some((c) => c.size.trim()) ? text(f.sizeLabel) : null, low_stock_threshold: low, is_sample: sample, stock: choices.length ? row?.stock_quantity ?? 0 : stock, was: row?.stock_quantity ?? 0, images,
+        size_label: choices.some((c) => c.size.trim()) ? text(f.sizeLabel) : null, low_stock_threshold: low, is_sample: sample, gst_bps: Math.round(Number(f.gst) * 100), hsn_code: text(f.hsn), return_days: number(f.returns), stock: choices.length ? row?.stock_quantity ?? 0 : stock, was: row?.stock_quantity ?? 0, images,
         variants: choices.map((c) => ({ id: c.id, colour: text(c.colour), size: text(c.size), price_paise: c.price.trim() ? number(c.price) * 100 : null, stock: number(c.stock), was: c.was })),
       });
       await removePhotos((row?.product_images ?? []).map((i) => i.image_url).filter((s) => !images.some((i) => i.src === s)));
@@ -120,6 +123,9 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
         <fieldset className="wide adm-group"><legend>Good for</legend><div className="adm-ticks">{occasions.map((o) => <label className="adm-check" key={o}><input type="checkbox" checked={suits.includes(o)} onChange={() => setSuits(suits.includes(o) ? suits.filter((x) => x !== o) : [...suits, o])} />{o}</label>)}</div></fieldset>
         <div className="field"><label htmlFor="audience">Made for</label><select id="audience" value={f.audience} onChange={set("audience")}><option value="everyone">Everyone</option>{Object.entries(audiences).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         {field("low", "Warn when stock falls to", { inputMode: "numeric" })}
+        {field("returns", "Days to return it", { inputMode: "numeric", help: "0 means it cannot be returned, for example earrings or made to order." })}
+        {field("gst", "GST rate in percent", { inputMode: "decimal", help: "Already part of the price. Shown on invoices only if you have a GSTIN." })}
+        {field("hsn", "HSN code (optional)", { inputMode: "numeric" })}
         {field("tags", "Other words people search for", { wide: true, help: "Separate with commas, for example kammal, jimikki." })}
         {field("care", "Care", { maxLength: 300, wide: true })}
         {field("video", "YouTube video link", { type: "url", wide: true })}

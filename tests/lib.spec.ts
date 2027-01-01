@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Piece } from "../src/data/shop";
 import { find, goesWith, parse, toAddress } from "../src/lib/filter";
+import { gstinOk, invoiceLines } from "../src/lib/invoice";
 import { distance, search } from "../src/lib/search";
 
 const make = (name: string, type: string, more: Partial<Piece> = {}): Piece => ({ id: name, slug: name.toLowerCase().replaceAll(" ", "-"), name, summary: "", details: [], type: { slug: type.toLowerCase(), name: type, order: 1 }, price: 1000, stock: 5, low: 3, images: [{ src: "/x", alt: "" }], variants: [], sizeLabel: "Size", audience: "everyone", occasions: [], tags: [], facts: [], ratings: 0, popularity: 0, sold: 0, created: "2026-01-01", sample: false, ...more });
@@ -43,4 +44,14 @@ test("the address is read safely and written back the same", () => {
 });
 test("suggested pieces are of other types and can be bought", () => {
   const list = goesWith(all[5], all); expect(list.map((p) => p.name)).toEqual(expect.arrayContaining(["Lotus jhumkas", "Lotus pendant"])); expect(list.every((p) => p.type.slug !== "rings" && p.stock > 0)).toBe(true);
+});
+
+test("invoice tax is taken out of the price, and every column adds up", () => {
+  const data = { seller: { name: "K", address: "", state: "Tamil Nadu", gstin: "33ABCDE1234F1Z5" }, buyer: { name: "A", address: "", state: "Tamil Nadu" }, delivery_paise: 6000, cod_fee_paise: 0, lines: [{ name: "Chain", variant: null, hsn: "7117", gst_bps: 300, quantity: 1, net_paise: 90000 }, { name: "Clip", variant: "Red", hsn: null, gst_bps: 1800, quantity: 3, net_paise: 33333 }] };
+  for (const state of ["Tamil Nadu", "Kerala"]) for (const gstin of ["", data.seller.gstin]) {
+    const t = invoiceLines({ ...data, seller: { ...data.seller, gstin }, buyer: { ...data.buyer, state } });
+    expect(t.total).toBe(129333); expect(t.taxable + t.cgst + t.sgst + t.igst).toBe(t.total); for (const l of t.lines) expect(l.taxable + l.cgst + l.sgst + l.igst).toBe(l.total);
+    expect(t.cgst).toBe(t.sgst); if (!gstin) expect(t.taxable).toBe(t.total); else { expect(t.igst > 0).toBe(state === "Kerala"); expect(t.lines[2].rate).toBe(1800); }
+  }
+  expect(gstinOk("33ABCDE1234F1Z5")).toBe(true); expect(gstinOk("33ABCDE1234F1X5")).toBe(false);
 });

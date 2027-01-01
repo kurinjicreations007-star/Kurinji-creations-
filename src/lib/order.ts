@@ -18,6 +18,9 @@ export function check(d: Delivery): Partial<Record<keyof Delivery, string>> {
   return e;
 }
 
+/** What a customer reads about one piece when it is not where the rest of the order is. */
+export const itemWords: Record<string, string> = { packed: "Packed", shipped: "On its way", delivered: "Delivered", cancelled: "Cancelled", return_requested: "Return asked for", return_approved: "Return accepted", returned: "Returned", refund_processing: "Returned, refund on its way", refunded: "Refunded", replaced: "Exchanged" };
+
 type OrderLine = { qty: number; price: number; choice: string; piece: { name: string } };
 export function orderMessage(ref: string, lines: OrderLine[], d: Delivery) {
   const total = lines.reduce((n, l) => n + l.qty * l.price, 0);

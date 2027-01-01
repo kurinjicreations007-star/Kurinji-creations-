@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { rupees, whatsappLink } from "@/data/shop";
-import { arrives } from "@/lib/order";
+import { arrives, itemWords } from "@/lib/order";
 import { admin, HttpError, openOrder, rpc } from "@/lib/server";
 import { PayAgain, Refresh } from "./pay";
 
@@ -18,7 +18,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const { id } = await params, { token, waiting } = await searchParams;
   let o;
   try { await rpc("expire_unpaid_orders", {}); o = await openOrder(id, token); } catch (e) { if (e instanceof HttpError) notFound(); throw e; }
-  const [items, parcels, refunds] = await Promise.all([admin<Item[]>(`store_order_items?order_id=eq.${o.id}&select=id,name,variant_title,quantity,unit_price_paise,status&order=name`), admin<Parcel[]>(`shipments?order_id=eq.${o.id}&select=id,courier,tracking_number,tracking_url&order=created_at`), admin<{ amount_paise: number; status: string }[]>(`refunds?order_id=eq.${o.id}&select=amount_paise,status`)]);
+  const [items, parcels, refunds, invoices] = await Promise.all([admin<Item[]>(`store_order_items?order_id=eq.${o.id}&select=id,name,variant_title,quantity,unit_price_paise,status&order=name`), admin<Parcel[]>(`shipments?order_id=eq.${o.id}&select=id,courier,tracking_number,tracking_url&order=created_at`), admin<{ amount_paise: number; status: string }[]>(`refunds?order_id=eq.${o.id}&select=amount_paise,status`), admin<{ number: string }[]>(`invoices?order_id=eq.${o.id}&select=number`)]);
   const unpaid = ["pending", "failed"].includes(o.payment_status), payable = unpaid && o.stock_held, back = refunds.reduce((n, r) => n + r.amount_paise, 0), paid = ["paid", "partially_refunded", "refunded"].includes(o.payment_status);
   const until = o.hold_expires_at && new Date(o.hold_expires_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   return (
@@ -34,11 +34,12 @@ export default async function OrderPage({ params, searchParams }: Props) {
           <h2 className="step">Delivery</h2>
           <address>{o.customer_name}<br />{o.address.split("\n").map((l) => <span key={l}>{l}<br /></span>)}{o.phone}</address>
           {o.status !== "cancelled" && !payable && arrives(o.estimate_min, o.estimate_max) && <p>{arrives(o.estimate_min, o.estimate_max)}.</p>}
-          <p className="muted">Keep this page’s link. It is how you check your order later, and anyone who has it can open it.</p>
+          {invoices.length > 0 && <p><Link href={`/order/${o.id}/invoice?token=${o.access_token}`}>Invoice {invoices[0].number}</Link></p>}
+          <p className="muted">Keep this page’s link, or <Link href="/account">add the order to your account</Link>. Anyone who has the link can open it.{o.status === "delivered" && " You can ask for a return or exchange from your account."}</p>
           <p className="sent-more"><a className="textbtn" href={whatsappLink(`Hello Kurinji Creations, this is about my order ${o.order_number}.`)} target="_blank" rel="noopener noreferrer">Ask about this order</a><Link className="textbtn" href="/shop">Keep looking</Link></p>
         </div>
         <aside className="sum" aria-label="Your order">
-          <ul>{items.map((i) => <li key={i.id} className="sum-row"><span>{i.quantity} × {i.name}{i.variant_title && `, ${i.variant_title}`}{i.status === "cancelled" && o.status !== "cancelled" && <span className="muted"> Cancelled</span>}</span><span>{money(i.unit_price_paise * i.quantity)}</span></li>)}</ul>
+          <ul>{items.map((i) => <li key={i.id} className="sum-row"><span>{i.quantity} × {i.name}{i.variant_title && `, ${i.variant_title}`}{i.status !== o.status && itemWords[i.status] && <span className="muted"> {itemWords[i.status]}</span>}</span><span>{money(i.unit_price_paise * i.quantity)}</span></li>)}</ul>
           {o.discount_paise > 0 && <p className="sum-row"><span>Discount{o.coupon_code && ` (${o.coupon_code})`}</span><span>−{money(o.discount_paise)}</span></p>}
           <p className="sum-row"><span>Delivery</span><span>{o.shipping_paise ? money(o.shipping_paise) : "Free"}</span></p>
           {o.cod_fee_paise > 0 && <p className="sum-row"><span>Cash on delivery</span><span>{money(o.cod_fee_paise)}</span></p>}

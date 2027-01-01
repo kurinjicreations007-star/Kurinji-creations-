@@ -55,3 +55,13 @@ Run new migrations before deploying the code that needs them, because the site c
 ## Logo
 
 `public/brand/logo-original.jpg` is the logo as supplied. `logo.webp`, `emblem.webp` and `wordmark.webp` are cut from that picture with the background removed; nothing is redrawn. The colours in `src/app/globals.css` come from it.
+
+## Customer accounts
+
+Customers sign in at `/account` to see orders, ask for returns, print invoices and keep addresses and saved pieces. In Supabase, under Authentication:
+
+1. URL Configuration: set the Site URL to the shop's address and add `https://your-site/account` and `https://your-site/admin` to the redirect URLs.
+2. Emails: connect your own email sender (SMTP). The built-in one is only for trying things out, so customers would not get the link that confirms their account.
+3. Optional: switch on Google, or Phone with an SMS provider. Their buttons then appear on the sign-in page by themselves.
+
+Invoices are made when an order is marked as sent. They show GST only once a GSTIN is entered under Delivery and payment in the admin, and each product has its own GST rate and HSN code. Have an accountant check the first one.

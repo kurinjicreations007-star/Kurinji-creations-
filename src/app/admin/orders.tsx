@@ -4,18 +4,20 @@ import { rupees } from "@/data/shop";
 import { post } from "@/lib/pay";
 import { call, db, explain, refreshShop } from "./db";
 
-type Item = { id: string; name: string; variant_title: string | null; quantity: number; status: string };
+type Back = { id: string; kind: string; reason: string; details: string | null; status: string; staff_note: string | null };
+type Item = { id: string; name: string; variant_title: string | null; quantity: number; status: string; return_requests: Back | null };
 type Refund = { id: string; amount_paise: number; reason: string; status: string; error: string | null };
 type Order = {
   id: string; order_number: number; access_token: string; created_at: string; customer_name: string; phone: string; email: string | null; address: string | null; customer_note: string | null; status: string; payment_status: string; payment_method: string; razorpay_payment_id: string | null; total_paise: number;
-  store_order_items: Item[]; shipments: { id: string; courier: string; tracking_number: string; status: string }[]; refunds: Refund[];
+  store_order_items: Item[]; shipments: { id: string; courier: string; tracking_number: string; status: string }[]; refunds: Refund[]; invoices: { number: string } | null;
 };
-const columns = "id,order_number,access_token,created_at,customer_name,phone,email,address,customer_note,status,payment_status,payment_method,razorpay_payment_id,total_paise,store_order_items(id,name,variant_title,quantity,status),shipments(id,courier,tracking_number,status),refunds(id,amount_paise,reason,status,error)";
+const columns = "id,order_number,access_token,created_at,customer_name,phone,email,address,customer_note,status,payment_status,payment_method,razorpay_payment_id,total_paise,store_order_items(id,name,variant_title,quantity,status,return_requests(id,kind,reason,details,status,staff_note)),shipments(id,courier,tracking_number,status),refunds(id,amount_paise,reason,status,error),invoices(number)";
 const money = (p: number) => rupees(p / 100), unpaid = (o: Order) => ["pending", "failed"].includes(o.payment_status) && o.status === "new";
 const due = (o: Order) => o.refunds.filter((r) => r.status !== "processed");
+const returning = (o: Order) => o.store_order_items.filter((i) => i.return_requests && ["requested", "approved", "received"].includes(i.return_requests.status));
 const views = {
-  "To do": (o: Order) => (!unpaid(o) && ["new", "confirmed", "processing", "packed"].includes(o.status)) || due(o).length > 0,
-  "On the way": (o: Order) => o.status === "shipped", "Not paid": unpaid, All: () => true,
+  "To do": (o: Order) => (!unpaid(o) && ["new", "confirmed", "processing", "packed"].includes(o.status)) || due(o).length > 0 || returning(o).some((i) => i.return_requests!.status !== "approved"),
+  "On the way": (o: Order) => o.status === "shipped", Returns: (o: Order) => returning(o).length > 0, "Not paid": unpaid, All: () => true,
 };
 const said: Record<string, string> = { new: "New", confirmed: "To pack", processing: "To pack", packed: "Packed, to send", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled", returned: "Returned" };
 const paidText = (o: Order) => (o.payment_status === "cod_due" ? `Collect ${money(o.total_paise)} on delivery` : unpaid(o) ? "Not paid yet, do not pack" : o.payment_status === "paid" ? "Paid" : o.payment_status === "refunded" ? "Refunded" : o.payment_status === "partially_refunded" ? "Partly refunded" : "Nothing to pay");
@@ -31,7 +33,7 @@ export function Orders() {
       <h1>Orders</h1>
       <div className="chips">{(Object.keys(views) as (keyof typeof views)[]).map((v) => <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)}>{v} ({orders?.filter(views[v]).length ?? 0})</button>)}</div>
       <p role="status" className={msg?.bad ? "adm-msg error" : "adm-msg"}>{msg?.text}</p>
-      {!orders ? !msg && <p className="muted">Loading orders…</p> : !shown.length ? <p className="lead">{view === "To do" ? "Nothing to pack or refund right now." : "No orders here."}</p> : <ul className="adm-orders">{shown.map((o) => <One key={o.id} o={o} run={run} busy={busy} />)}</ul>}
+      {!orders ? !msg && <p className="muted">Loading orders…</p> : !shown.length ? <p className="lead">{view === "To do" ? "Nothing to pack, answer or refund right now." : "No orders here."}</p> : <ul className="adm-orders">{shown.map((o) => <One key={o.id} o={o} run={run} busy={busy} />)}</ul>}
     </>
   );
 }
@@ -53,11 +55,13 @@ function One({ o, run, busy }: { o: Order; run: (job: () => Promise<string>) => 
           <label>Courier<input name="courier" required minLength={2} /></label><label>Tracking number<input name="tracking" required minLength={4} /></label><label>Tracking link (optional)<input name="url" type="url" pattern="https://.*" placeholder="https://" /></label><button className="btn" disabled={busy}>Mark as sent</button></form>}
         {moving.map((s) => <form key={s.id} onSubmit={(e) => { const v = values(e); void run(async () => { await call("update_shipment", { p_id: s.id, p_status: "delivered", p_note: v.who }); return `${name} is delivered.`; }); }}>
           <p>{s.courier}, {s.tracking_number}</p><label>Who received it?<input name="who" required minLength={2} /></label><button className="btn" disabled={busy}>Mark as delivered</button></form>)}
+        {returning(o).map((i) => <Return key={i.id} i={i} name={name} run={run} busy={busy} />)}
         {due(o).map((r) => { const byHand = o.payment_method === "cod" || !o.razorpay_payment_id; return (
           <form key={r.id} onSubmit={(e) => { const v = values(e); if (!confirm(`Refund ${money(r.amount_paise)} to ${o.customer_name}?`)) return; void run(async () => { const { data } = await db.auth.getSession(); await post("/api/admin/refund", { id: r.id, reference: v.reference }, { authorization: `Bearer ${data.session?.access_token}` }).catch((x: Error) => { throw { code: "P0001", message: x.message }; }); return `The refund for ${name.toLowerCase()} is sent.`; }); }}>
             <p>Refund due: {money(r.amount_paise)}. {r.reason}.{r.error && <span className="error"> {r.error}.</span>}</p>
             {r.status === "processing" ? <p className="muted">Razorpay is sending it.</p> : <>{byHand && <label>Reference of your UPI or bank transfer<input name="reference" required minLength={4} /></label>}<button className="btn" disabled={busy}>{byHand ? "I have sent the refund" : "Send the refund"}</button></>}
           </form>); })}
+        {o.invoices && <a className="textbtn" href={`${link.replace("?", "/invoice?")}`} target="_blank" rel="noopener noreferrer" aria-label={`Invoice for order ${o.order_number}`}>Invoice</a>}
         <a className="textbtn" href={`https://wa.me/91${o.phone}?text=${encodeURIComponent(news)}`} target="_blank" rel="noopener noreferrer" aria-label={`Message the customer of order ${o.order_number}`}>Message the customer</a>
         {canCancel && <button type="button" className="textbtn" disabled={busy} aria-label={`Cancel order ${o.order_number}`} onClick={() => { if (confirm(`Cancel order ${o.order_number}? The pieces go back into stock.`)) void run(async () => {
           // An unpaid order is let go in one step. Otherwise one by one, so the delivery charge is refunded with the last.
@@ -66,5 +70,20 @@ function One({ o, run, busy }: { o: Order; run: (job: () => Promise<string>) => 
         }); }}>Cancel order</button>}
       </div>
     </li>
+  );
+}
+
+/** One piece coming back: answer it, then record what happens when the parcel arrives. */
+function Return({ i, name, run, busy }: { i: Item; name: string; run: (job: () => Promise<string>) => Promise<void>; busy: boolean }) {
+  const r = i.return_requests!, [restock, setRestock] = useState(false), [note, setNote] = useState("");
+  const decide = (ok: boolean) => run(async () => { await call("decide_return", { p_id: r.id, p_approve: ok, p_note: note || null }); return ok ? `The return for ${name.toLowerCase()} is accepted. Tell the customer where to send it.` : `The return for ${name.toLowerCase()} is declined.`; });
+  const arrived = (refund: boolean) => run(async () => { await call("receive_return", { p_id: r.id, p_restock: restock, p_refund: refund }); if (restock) await refreshShop(); return refund ? "The piece is back. Send the refund next." : "The piece is back. Send the new one next."; });
+  return (
+    <div className="adm-return" role="group" aria-label={`Return of ${i.name}`}>
+      <p><strong>{r.kind === "refund" ? "Wants a refund" : "Wants an exchange"}: {i.quantity} × {i.name}</strong><br />{r.reason}.{r.details && ` “${r.details}”`}</p>
+      {r.status === "requested" ? <><label>Note to the customer<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label><button type="button" className="btn" disabled={busy} onClick={() => decide(true)}>Accept the return</button><button type="button" className="textbtn" disabled={busy} onClick={() => decide(false)}>Decline</button></>
+        : r.status === "approved" ? <><p className="muted">Waiting for the parcel.</p><label className="adm-check"><input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} />It can be sold again</label><button type="button" className="btn" disabled={busy} onClick={() => arrived(r.kind === "refund")}>{r.kind === "refund" ? "It arrived, refund it" : "It arrived, exchange it"}</button><button type="button" className="textbtn" disabled={busy} onClick={() => arrived(r.kind !== "refund")}>{r.kind === "refund" ? "It arrived, exchange it instead" : "It arrived, refund it instead"}</button></>
+        : <><label>Courier and tracking number of the new piece<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label><button type="button" className="btn" disabled={busy} onClick={() => run(async () => { await call("send_exchange", { p_id: r.id, p_note: note }); await refreshShop(); return `The new piece for ${name.toLowerCase()} is sent.`; })}>The new one is sent</button></>}
+    </div>
   );
 }
