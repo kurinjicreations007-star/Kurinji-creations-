@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const db = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, service = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const db = process.env.NEXT_PUBLIC_SHOP_DB_URL!, key = process.env.NEXT_PUBLIC_SHOP_DB_KEY!, service = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const as = (token: string) => ({ apikey: key, authorization: `Bearer ${token}` }), root = { apikey: service, authorization: `Bearer ${service}` };
 const get = async (r: APIRequestContext, path: string, headers: Record<string, string> = root) => (await r.get(`${db}/rest/v1/${path}`, { headers })).json();
 const rpc = (r: APIRequestContext, token: string, name: string, data: object) => r.post(`${db}/rest/v1/rpc/${name}`, { headers: as(token), data });

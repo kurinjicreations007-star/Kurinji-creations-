@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const db = process.env.NEXT_PUBLIC_SUPABASE_URL!, service = process.env.SUPABASE_SERVICE_ROLE_KEY!, headers = { apikey: service, authorization: `Bearer ${service}` };
+const db = process.env.NEXT_PUBLIC_SHOP_DB_URL!, service = process.env.SUPABASE_SERVICE_ROLE_KEY!, headers = { apikey: service, authorization: `Bearer ${service}` };
 const get = async (r: APIRequestContext, path: string) => (await r.get(`${db}/rest/v1/${path}`, { headers })).json();
 const patch = async (r: APIRequestContext, path: string, data: object) => expect((await r.patch(`${db}/rest/v1/${path}`, { headers, data })).ok()).toBe(true);
 const stock = async (r: APIRequestContext, slug: string) => (await get(r, `products?slug=eq.${slug}&select=stock_quantity`))[0].stock_quantity as number;
@@ -97,7 +97,7 @@ test("a discount that does not divide evenly still adds up, and cancelling retur
   const q = await (await request.post("/api/quote", { data: { items, coupon: "ODD", pincode: "600017", phone: other.phone } })).json(); expect(q.discount_paise).toBe(10001);
   const made = await order(request, { items, coupon: "ODD", address: other, expected: q.total_paise }), o = await made.json(); expect(made.status()).toBe(200); await webhook(request, "payment.captured", captured(o.pay.order_id, q.total_paise));
   const lines = await get(request, `store_order_items?order_id=eq.${o.id}&order=net_paise`), net = lines.reduce((n: number, l: { net_paise: number }) => n + l.net_paise, 0); expect(lines).toHaveLength(2); expect(net).toBe(q.subtotal_paise - 10001);
-  await signIn(page, "Orders"); const token = await page.evaluate(() => JSON.parse(localStorage.getItem("kurinji-admin")!).access_token), cancel = async (id: string) => expect((await request.post(`${db}/rest/v1/rpc/cancel_order_item`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, authorization: `Bearer ${token}` }, data: { p_item: id, p_reason: "Test" } })).ok()).toBe(true);
+  await signIn(page, "Orders"); const token = await page.evaluate(() => JSON.parse(localStorage.getItem("kurinji-admin")!).access_token), cancel = async (id: string) => expect((await request.post(`${db}/rest/v1/rpc/cancel_order_item`, { headers: { apikey: process.env.NEXT_PUBLIC_SHOP_DB_KEY!, authorization: `Bearer ${token}` }, data: { p_item: id, p_reason: "Test" } })).ok()).toBe(true);
   await cancel(lines[0].id); const refunds = () => get(request, `refunds?order_id=eq.${o.id}&order=created_at`); expect(await refunds()).toMatchObject([{ amount_paise: lines[0].net_paise }]);
   // The last one takes the delivery charge back with it.
   await cancel(lines[1].id); expect((await refunds()).reduce((n: number, r: { amount_paise: number }) => n + r.amount_paise, 0)).toBe(q.total_paise);
