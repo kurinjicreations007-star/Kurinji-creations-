@@ -19,8 +19,8 @@ export function BuyBox({ piece, email, done }: { piece: Piece; email: boolean; d
   const groups = ([["colour", "Colour"], ["size", sizeLabel]] as const).map(([key, label]) => ({ key, label, values: [...new Set(variants.map((v) => v[key]).filter((v): v is string => !!v))] })).filter((g) => g.values.length);
   // A link can open the page with one choice already made, for example from Google or an email.
   useEffect(() => { const v = variants.find((x) => x.id === new URLSearchParams(location.search).get("choice")); if (v?.stock) setPick({ colour: v.colour, size: v.size }); }, [variants]);
-  // While the button is off the screen, a phone shows it at the bottom instead.
-  useEffect(() => { if (done || !row.current) return; const o = new IntersectionObserver(([e]) => setAway(!e.isIntersecting), { rootMargin: "-64px 0px -56px" }); o.observe(row.current); return () => o.disconnect(); }, [done]);
+  // While any of the button is off the screen or under the bottom menu, a phone shows it at the bottom instead.
+  useEffect(() => { if (done || !row.current) return; const o = new IntersectionObserver(([e]) => setAway(e.intersectionRatio < .98), { rootMargin: "-64px 0px -56px", threshold: [0, .98] }); o.observe(row.current); return () => o.disconnect(); }, [done]);
   const gone = variants.filter((v) => !v.stock);
   // Ready once every group that applies to the choice so far has a value.
   const matches = variants.filter((v) => fits(v, pick)), chosen = matches.length === 1 && groups.every((g) => !matches[0][g.key] || pick[g.key]) ? matches[0] : undefined;
