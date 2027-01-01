@@ -10,7 +10,7 @@ type Item = {
   category: string | null; category_name: string | null; category_order: number | null;
   colour: string | null; material: string | null; size: string | null; dimensions: string | null; weight: number | null; care: string | null; warranty: string | null; specs: Record<string, string>;
   audience: string; occasions: string[]; tags: string[]; video: string | null; size_label: string | null;
-  rating: number | null; ratings: number; popularity: number; sold: number; created: string; sample: boolean; seo_title: string | null; seo_description: string | null; images: Picture[];
+  rating: number | null; ratings: number; popularity: number; sold: number; created: string; sample: boolean; returns: number; seo_title: string | null; seo_description: string | null; images: Picture[];
   variants: { id: string; colour: string | null; size: string | null; price: number; stock: number }[];
 };
 const toPiece = (r: Item): Piece => ({
@@ -21,7 +21,7 @@ const toPiece = (r: Item): Piece => ({
   colour: r.colour ?? undefined, material: r.material ?? undefined, audience: r.audience, occasions: r.occasions, tags: r.tags,
   facts: ([["Colour", r.colour], ["Material", r.material], ["Size", r.size], ["Measurements", r.dimensions], ["Weight", r.weight ? `${r.weight} g` : null], ["Warranty", r.warranty], ["Care", r.care], ...Object.entries(r.specs)] as [string, string | null][]).filter((f): f is [string, string] => !!f[1]),
   video: /(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/.exec(r.video ?? "")?.[1],
-  rating: r.rating ?? undefined, ratings: r.ratings, popularity: r.popularity, sold: r.sold, created: r.created, sample: r.sample, seoTitle: r.seo_title ?? undefined, seoDescription: r.seo_description ?? undefined,
+  rating: r.rating ?? undefined, ratings: r.ratings, popularity: r.popularity, sold: r.sold, created: r.created, sample: r.sample, returnDays: r.returns, seoTitle: r.seo_title ?? undefined, seoDescription: r.seo_description ?? undefined,
 });
 
 const read = async <T,>(path: string): Promise<T> => {

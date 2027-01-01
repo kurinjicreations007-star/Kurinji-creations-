@@ -18,7 +18,8 @@ export function Editor({ row, categories, close, done }: { row?: Row; categories
   });
   const [suits, setSuits] = useState<string[]>(row?.occasions ?? []), [sample, setSample] = useState(row?.is_sample ?? false);
   const [specs, setSpecs] = useState<Record<string, string>>(row?.specs ?? {}), cat = categories.find((c) => c.id === f.category);
-  const asked = [...new Set([...(categories.find((c) => c.id === cat?.parent_id)?.attributes ?? []), ...(cat?.attributes ?? []), ...Object.keys(row?.specs ?? {})])];
+  // The law asks for the country of origin, so every product has a place for it.
+  const asked = [...new Set(["Country of origin", ...(categories.find((c) => c.id === cat?.parent_id)?.attributes ?? []), ...(cat?.attributes ?? []), ...Object.keys(row?.specs ?? {})])];
   const [photos, setPhotos] = useState<Photo[]>(row?.product_images.map((i) => ({ src: i.image_url, alt: i.alt_text ?? "" })) ?? []);
   const [choices, setChoices] = useState<Choice[]>(row?.product_variants.map((v) => ({ key: v.id, id: v.id, colour: v.colour ?? "", size: v.size ?? "", price: paise(v.price_paise), stock: String(v.stock_quantity), was: v.stock_quantity })) ?? []);
   const [error, setError] = useState(""), [busy, setBusy] = useState(false), heading = useRef<HTMLHeadingElement>(null);

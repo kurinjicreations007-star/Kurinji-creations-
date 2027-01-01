@@ -5,7 +5,7 @@ import { gstinOk } from "@/lib/invoice";
 import { states } from "@/lib/order";
 import { db, explain, must, refreshShop } from "./db";
 
-export type Keys = { orders: boolean; online: boolean };
+export type Keys = { orders: boolean; online: boolean; email: boolean; whatsapp: boolean; courier: boolean; daily: boolean };
 type Ship = { standard_paise: number | null; free_above_paise: number | null; express_paise: number | null };
 type Cod = { enabled: boolean; fee_paise: number | null; max_order_paise: number | null };
 type Business = { name: string; address: string; state: string; gstin: string };

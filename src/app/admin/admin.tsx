@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Coupons } from "./coupons";
 import { Customers } from "./customers";
 import { can, db, explain, type Perm, type Role } from "./db";
+import { Details } from "./details";
 import { HomePage } from "./home-page";
 import { Orders } from "./orders";
 import { Overview } from "./overview";
@@ -13,7 +14,7 @@ import { NewPassword, SignIn } from "./sign-in";
 import { Staff } from "./staff";
 import { Stock } from "./stock";
 
-const tabs = { Overview: "reports", Orders: "orders", Products: "catalogue", Stock: "stock", Customers: "care", Reviews: "care", Coupons: "catalogue", "Home page": "catalogue", "Delivery and payment": "finance", Staff: "team" } as const satisfies Record<string, Perm>;
+const tabs = { Overview: "reports", Orders: "orders", Products: "catalogue", Stock: "stock", Customers: "care", Reviews: "care", Coupons: "catalogue", "Home page": "catalogue", "Delivery and payment": "finance", "Shop details": "finance", Staff: "team" } as const satisfies Record<string, Perm>;
 export type Tab = keyof typeof tabs;
 
 export function Admin({ keys }: { keys: Keys }) {
@@ -40,8 +41,8 @@ export function Admin({ keys }: { keys: Keys }) {
     <>
       <nav className="chips adm-tabs" aria-label="Manage">{mine.map((t) => <button key={t} type="button" aria-current={t === tab ? "page" : undefined} onClick={() => setOpen({ tab: t })}>{t}</button>)}</nav>
       {{
-        Overview: () => <Overview go={go} />, Orders: () => <Orders key={open?.find} role={role} find={open?.find} />, Products: () => <Products />, Stock: () => <Stock />, Customers: () => <Customers go={go} />,
-        Reviews: () => <Reviews />, Coupons: () => <Coupons />, "Home page": () => <HomePage />, "Delivery and payment": () => <Settings keys={keys} />, Staff: () => <Staff />,
+        Overview: () => <Overview go={go} />, Orders: () => <Orders key={open?.find} role={role} find={open?.find} courier={keys.courier} />, Products: () => <Products />, Stock: () => <Stock />, Customers: () => <Customers go={go} />,
+        Reviews: () => <Reviews />, Coupons: () => <Coupons />, "Home page": () => <HomePage />, "Delivery and payment": () => <Settings keys={keys} />, "Shop details": () => <Details keys={keys} />, Staff: () => <Staff />,
       }[tab]()}
       <p className="muted adm-who">Signed in as {who}. {out}</p>
     </>

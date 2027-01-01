@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { Piece } from "../src/data/shop";
 import { parseCsv, readCatalogue, toCsv, type CsvRow } from "../src/lib/catalogue-csv";
+import { feed } from "../src/lib/feed";
+import { emailBody, emailWords, templates, type Message } from "../src/lib/message-text";
 import { find, goesWith, parse, toAddress } from "../src/lib/filter";
 import { gstinOk, invoiceLines } from "../src/lib/invoice";
 import { distance, search } from "../src/lib/search";
 
-const make = (name: string, type: string, more: Partial<Piece> = {}): Piece => ({ id: name, slug: name.toLowerCase().replaceAll(" ", "-"), name, summary: "", details: [], type: { slug: type.toLowerCase(), name: type, order: 1 }, price: 1000, stock: 5, low: 3, images: [{ src: "/x", alt: "" }], variants: [], sizeLabel: "Size", audience: "everyone", occasions: [], tags: [], facts: [], ratings: 0, popularity: 0, sold: 0, created: "2026-01-01", sample: false, ...more });
+const make = (name: string, type: string, more: Partial<Piece> = {}): Piece => ({ id: name, slug: name.toLowerCase().replaceAll(" ", "-"), name, summary: "", details: [], type: { slug: type.toLowerCase(), name: type, order: 1 }, price: 1000, stock: 5, low: 3, images: [{ src: "/x", alt: "" }], variants: [], sizeLabel: "Size", audience: "everyone", occasions: [], tags: [], facts: [], ratings: 0, popularity: 0, sold: 0, created: "2026-01-01", sample: false, returnDays: 7, ...more });
 const all = [
   make("Lotus pendant", "Necklaces", { occasions: ["Gift"], colour: "Blue", price: 2490 }), make("Lotus infinity necklace", "Necklaces", { price: 2890 }), make("Lotus jhumkas", "Earrings", { occasions: ["Wedding"], price: 1890 }), make("Petal drops", "Earrings"), make("Lotus studs", "Earrings"),
   make("Blue halo ring", "Rings", { colour: "Blue", occasions: ["Wedding"], variants: [{ id: "a", size: "8", price: 1990, stock: 2 }, { id: "b", size: "10", price: 2100, stock: 0 }] }), make("Twin strand ring", "Rings", { price: 990 }), make("Blue line band", "Rings", { stock: 0, price: 1690 }),
@@ -75,4 +77,19 @@ test("mistakes in a spreadsheet are found with their line before anything is sav
   expect(read("Name,Colr\nLotus ring,x")).toContain("not known: Colr"); expect(read("Name,Type,Price,Photos\nNew ring,Rings,100,a.jpg")).toContain("choose the photo a.jpg"); expect(read("Name,Type,Price,Photos\nNew ring,Rings,100,A.jpg", ["a.JPG"])).toBe("");
   expect(read("Name,Type,Price\nNew ring,Rings,100\nNew ring,Rings,100")).toContain("Each one needs a colour choice"); expect(read("Name,Stock\nLotus ring,9")).toContain("comes in choices"); expect(read("Name,Type,Price\nNew ring,Rings,10.50")).toContain("not a number");
   expect(parseCsv('a,"b ""c""\nd",e\n\n1,2,3')).toEqual([{ line: 1, cells: ["a", 'b "c"\nd', "e"] }, { line: 4, cells: ["1", "2", "3"] }]);
+});
+
+test("every message has words, WhatsApp texts match their values, and nothing typed by a customer becomes code", () => {
+  const order = { id: "i", token: "t", number: 1001, name: "<img src=x> Devi", address: "1 <b>Road</b>\nChennai", total_paise: 105000, discount_paise: 5000, shipping_paise: 6000, cod_fee_paise: 4000, method: "cod", payment: "cod_due", items: [{ name: "Chain & co", choice: "Blue", quantity: 2, paise: 100000 }] };
+  const message = (kind: string): Message => ({ id: "m", kind, channel: "email", to: "a@b.cd", data: { courier: "Blue Dart", tracking: "1", url: "https://t.example", amount_paise: 5000, piece: "Ring", note: "<i>", name: "Ring", slug: "ring", variant: null, choice: null }, order });
+  for (const kind of ["placed", "sent", "delivered", "cancelled", "refunded", "return_approved", "return_declined", "unpaid", "shop_order", "shop_return", "back"]) {
+    const w = emailWords(message(kind))!, { html, text } = emailBody(w, "Shop\n<u>"); expect(w.subject.length, kind).toBeGreaterThan(5); expect(text + w.subject).not.toMatch(/undefined|null|NaN/); expect(html).not.toMatch(/<(img|b|i|u)[ >]/);
+  }
+  for (const [kind, t] of Object.entries(templates)) { const places = t.text.match(/\{\{\d\}\}/g)!, values = t.values(message(kind), order); expect(values.length, kind).toBe(places.length); expect(new Set(places).size).toBe(values.length); expect(values.join()).not.toMatch(/undefined|null|NaN/); }
+});
+
+test("the product list has one entry for each choice, and the right prices", () => {
+  const ring = make("Ring & co", "Rings", { id: "r", mrp: 2500, variants: [{ id: "a", size: "8", price: 1990, stock: 2 }, { id: "b", size: "10", price: 2600, stock: 0 }] }), xml = feed([ring, make("Sample", "Rings", { sample: true })], { delivery: 60, freeAbove: 2000, zones: false }), [a, b, none] = xml.split("<item>").slice(1);
+  expect(none).toBeUndefined(); for (const s of ["<g:id>a<", "<g:item_group_id>r<", "Ring &#38; co, 8", "<g:price>2500.00 INR<", "<g:sale_price>1990.00 INR<", "in_stock", "<g:price>60.00 INR<", "?choice=a<"]) expect(a).toContain(s);
+  for (const s of ["<g:price>2600.00 INR<", "out_of_stock", "<g:price>0.00 INR<"]) expect(b).toContain(s); expect(b).not.toContain("sale_price"); expect(feed([ring], { delivery: 0, freeAbove: null, zones: true })).not.toContain("g:shipping");
 });

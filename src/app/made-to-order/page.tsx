@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { RequestForm } from "./form";
-export const metadata: Metadata = { title: "Made to order", description: "Tell Kurinji Creations about the piece you want, and we will tell you what we can make." };
+export const metadata: Metadata = { title: "Made to order", description: "Tell Kurinji Creations about the piece you want, and we will tell you what we can make.", alternates: { canonical: "/made-to-order" } };
 export default function MadeToOrder() {
   return (
     <div className="wrap page two two-even">

@@ -2,7 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { rupees, shop } from "../src/data/shop";
 
-const pages = ["/", "/shop", "/shop?type=rings&sort=low", "/shop?q=lotvs&colour=Blue", "/shop?q=nothinglikethis", "/piece/test-cuff", "/piece/test-watch", "/piece/twin-strand-ring", "/bag", "/checkout", "/saved", "/made-to-order", "/help", "/admin", "/piece/nothing-here"];
+const pages = ["/", "/shop", "/shop?type=rings&sort=low", "/shop?q=lotvs&colour=Blue", "/shop?q=nothinglikethis", "/piece/test-cuff", "/piece/test-watch", "/piece/twin-strand-ring", "/bag", "/checkout", "/saved", "/made-to-order", "/help", "/contact", "/shipping", "/returns", "/terms", "/privacy", "/admin", "/piece/nothing-here"];
 const ring = { price: 990 };
 const addRing = async (page: Page, size = "14") => { await page.goto("/piece/twin-strand-ring"); await page.getByRole("radio", { name: size }).check(); await page.getByRole("button", { name: "Add to bag" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible(); };
 /** wa.me is never contacted: the address is read and the request is stopped. */
@@ -93,7 +93,7 @@ test("each colour and size has its own price and stock", async ({ page }) => {
 });
 
 test("a sold-out piece cannot be added, pictures enlarge, and recent looks appear", async ({ page }) => {
-  await page.goto("/piece/test-watch"); await expect(page.getByText("Ask us to tell you when it is back")).toBeVisible(); await expect(page.getByRole("button", { name: "Add to bag" })).toHaveCount(0);
+  await page.goto("/piece/test-watch"); await expect(page.getByText("Leave your email below")).toBeVisible(); await expect(page.getByRole("button", { name: "Add to bag" })).toHaveCount(0);
   await page.goto("/piece/lotus-pendant"); await expect(page.getByRole("region", { name: "You looked at" }).getByText("Test watch")).toBeVisible();
   await page.getByRole("button", { name: /^Enlarge/ }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeVisible(); await page.getByRole("button", { name: "Close enlarged picture" }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeHidden();
   await expect(page.getByRole("region", { name: "Goes well with" }).locator(".card")).toHaveCount(4);

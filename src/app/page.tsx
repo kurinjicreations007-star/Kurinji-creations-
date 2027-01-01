@@ -1,10 +1,13 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { JsonLd } from "@/components/json-ld";
 import { PieceCard } from "@/components/piece-card";
 import { SampleNote } from "@/components/sample-note";
 import { Strand } from "@/components/strand";
 import { Price } from "@/components/price";
-import { occasions, typesOf, type Piece } from "@/data/shop";
+import { occasions, shop, typesOf, type Piece } from "@/data/shop";
+import { getDetails } from "@/lib/contact";
 import { getBanners, getHomeText } from "@/lib/home";
 import { getPieces } from "@/lib/pieces";
 import { getSelling } from "@/lib/selling";
@@ -18,13 +21,16 @@ const Row = ({ id, title, list, all }: { id: string; title: string; list: Piece[
   </section>
 );
 
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
 export default async function Home() {
-  const [pieces, selling, text, banners] = await Promise.all([getPieces(), getSelling(), getHomeText(), getBanners()]);
+  const [pieces, selling, text, banners, d] = await Promise.all([getPieces(), getSelling(), getHomeText(), getBanners(), getDetails()]);
   const [first, ...rest] = pieces, month = Date.now() - 45 * 864e5;
   const fresh = rest.filter((p) => !p.sample && Date.parse(p.created) > month).sort((a, b) => b.created.localeCompare(a.created)), best = pieces.filter((p) => p.sold > 0).sort((a, b) => b.sold - a.sold);
   const suits = occasions.filter((o) => pieces.some((p) => p.occasions.includes(o)));
   return (
     <>
+      <JsonLd data={{ "@type": "OnlineStore", name: shop.name, url: shop.url, logo: `${shop.url}/brand/logo.webp`, sameAs: [shop.instagram], contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: `+${shop.whatsapp}`, ...(d.email && { email: d.email }) } }} />
       <section className="hero">
         <div className="hero-stage">
           <svg className="thread thread-blue" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">{metal("M0 150C180 200 330 22 600 22")}{metal("M0 96C200 180 380 22 600 22")}</svg>

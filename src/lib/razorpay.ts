@@ -1,17 +1,12 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { admin, rpc, type OrderRow } from "./server";
+import { admin, rpc, serviceUrl, type OrderRow } from "./server";
 
-/** Tests point this at a stand-in on the same machine. Any other host is ignored. */
-function base() {
-  const other = process.env.RAZORPAY_API_BASE;
-  return other && process.env.VERCEL_ENV !== "production" && new URL(other).hostname === "127.0.0.1" ? other : "https://api.razorpay.com/v1";
-}
 export const canPayOnline = () => !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
 
 async function call<T>(path: string, body?: object, headers: Record<string, string> = {}): Promise<T> {
   const auth = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64");
-  const res = await fetch(base() + path, { method: body ? "POST" : "GET", headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json", ...headers }, body: body && JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(serviceUrl("RAZORPAY_API_BASE", "https://api.razorpay.com/v1") + path, { method: body ? "POST" : "GET", headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json", ...headers }, body: body && JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error?.description || `Razorpay answered ${res.status}`);
   return data;

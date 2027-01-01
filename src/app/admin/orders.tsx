@@ -6,14 +6,16 @@ import { call, can, db, explain, must, refreshShop, type Role } from "./db";
 import { Labels } from "./labels";
 
 type Back = { id: string; kind: string; reason: string; details: string | null; status: string; staff_note: string | null };
-type Item = { id: string; name: string; variant_title: string | null; quantity: number; status: string; return_requests: Back | null };
+type Item = { id: string; name: string; variant_title: string | null; quantity: number; status: string; products: { weight_grams: number | null } | null; return_requests: Back | null };
 type Refund = { id: string; amount_paise: number; reason: string; status: string; error: string | null };
 type Note = { id: string; body: string; author: string; created_at: string };
+type Booking = { awb: string | null; label_url: string | null; error: string | null };
+type Told = { kind: string; channel: string; status: string; error: string | null };
 export type Order = {
   id: string; order_number: number; access_token: string; created_at: string; customer_name: string; phone: string; email: string | null; address: string | null; customer_note: string | null; status: string; payment_status: string; payment_method: string; razorpay_payment_id: string | null; total_paise: number;
-  store_order_items: Item[]; shipments: { id: string; courier: string; tracking_number: string; status: string }[]; refunds: Refund[]; invoices: { number: string } | null; order_notes: Note[];
+  store_order_items: Item[]; shipments: { id: string; courier: string; tracking_number: string; status: string; news: string | null }[]; courier_bookings: Booking | null; outgoing_messages: Told[]; refunds: Refund[]; invoices: { number: string } | null; order_notes: Note[];
 };
-const columns = "id,order_number,access_token,created_at,customer_name,phone,email,address,customer_note,status,payment_status,payment_method,razorpay_payment_id,total_paise,store_order_items(id,name,variant_title,quantity,status,return_requests(id,kind,reason,details,status,staff_note)),shipments(id,courier,tracking_number,status),refunds(id,amount_paise,reason,status,error),invoices(number),order_notes(id,body,author,created_at)";
+const columns = "id,order_number,access_token,created_at,customer_name,phone,email,address,customer_note,status,payment_status,payment_method,razorpay_payment_id,total_paise,store_order_items(id,name,variant_title,quantity,status,products(weight_grams),return_requests(id,kind,reason,details,status,staff_note)),shipments(id,courier,tracking_number,status,news),courier_bookings(awb,label_url,error),outgoing_messages(kind,channel,status,error),refunds(id,amount_paise,reason,status,error),invoices(number),order_notes(id,body,author,created_at)";
 const money = (p: number) => rupees(p / 100), unpaid = (o: Order) => ["pending", "failed"].includes(o.payment_status) && o.status === "new";
 const due = (o: Order) => o.refunds.filter((r) => r.status !== "processed");
 const returning = (o: Order) => o.store_order_items.filter((i) => i.return_requests && ["requested", "approved", "received"].includes(i.return_requests.status));
@@ -24,7 +26,7 @@ const views = {
 const said: Record<string, string> = { new: "New", confirmed: "To pack", processing: "To pack", packed: "Packed, to send", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled", returned: "Returned" };
 const paidText = (o: Order) => (o.payment_status === "cod_due" ? `Collect ${money(o.total_paise)} on delivery` : unpaid(o) ? "Not paid yet, do not pack" : o.payment_status === "paid" ? "Paid" : o.payment_status === "refunded" ? "Refunded" : o.payment_status === "partially_refunded" ? "Partly refunded" : "Nothing to pay");
 
-export function Orders({ role, find = "" }: { role: Role; find?: string }) {
+export function Orders({ role, find = "", courier }: { role: Role; find?: string; courier: boolean }) {
   const [asked, setAsked] = useState(find), [q, setQ] = useState(find), [labels, setLabels] = useState<Order[]>();
   const [orders, setOrders] = useState<Order[]>(), [view, setView] = useState<keyof typeof views>(find ? "All" : "To do"), [msg, setMsg] = useState<{ text: string; bad?: boolean }>(), [busy, setBusy] = useState(false);
   const read = async () => { 
@@ -33,7 +35,9 @@ export function Orders({ role, find = "" }: { role: Role; find?: string }) {
     const { data, error } = await (!w ? list : /^\d+$/.test(digits) ? (digits.length < 10 ? list.eq("order_number", digits) : list.eq("phone", digits.slice(-10))) : list.or(`customer_name.ilike.*${w}*,email.ilike.*${w}*`));
     if (error) throw error; setOrders(data as unknown as Order[]); };
   useEffect(() => { read().catch((e) => setMsg({ text: explain(e), bad: true })); }, [q]);
-  const run = async (job: () => Promise<string>) => { setBusy(true); try { setMsg({ text: await job() }); } catch (e) { setMsg({ text: explain(e as Error), bad: true }); } await read().catch(() => undefined); setBusy(false); };
+  // The customer is told after each change. Nobody waits for it here.
+  const tell = async () => { const { data } = await db.auth.getSession(); await fetch("/api/messages", { method: "POST", headers: { authorization: `Bearer ${data.session?.access_token}` } }); };
+  const run = async (job: () => Promise<string>) => { setBusy(true); try { setMsg({ text: await job() }); void tell().catch(() => undefined); } catch (e) { setMsg({ text: explain(e as Error), bad: true }); } await read().catch(() => undefined); setBusy(false); };
   const shown = orders?.filter(views[view]) ?? [], toLabel = shown.filter((o) => !unpaid(o) && ["new", "confirmed", "processing", "packed"].includes(o.status));
   if (labels) return <Labels orders={labels} back={() => setLabels(undefined)} />;
   return (
@@ -43,12 +47,12 @@ export function Orders({ role, find = "" }: { role: Role; find?: string }) {
       <div className="chips">{(Object.keys(views) as (keyof typeof views)[]).map((v) => <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)}>{v} ({orders?.filter(views[v]).length ?? 0})</button>)}</div>
       <p role="status" className={msg?.bad ? "adm-msg error" : "adm-msg"}>{msg?.text}</p>
       {can(role, "fulfil") && toLabel.length > 1 && <p><button type="button" className="textbtn" onClick={() => setLabels(toLabel)}>Print {toLabel.length} address labels</button></p>}
-      {!orders ? !msg && <p className="muted">Loading orders…</p> : !shown.length ? <p className="lead">{view === "To do" ? "Nothing to pack, answer or refund right now." : "No orders here."}</p> : <ul className="adm-orders">{shown.map((o) => <One key={o.id} o={o} run={run} busy={busy} role={role} label={() => setLabels([o])} />)}</ul>}
+      {!orders ? !msg && <p className="muted">Loading orders…</p> : !shown.length ? <p className="lead">{view === "To do" ? "Nothing to pack, answer or refund right now." : "No orders here."}</p> : <ul className="adm-orders">{shown.map((o) => <One key={o.id} o={o} run={run} busy={busy} role={role} courier={courier} label={() => setLabels([o])} />)}</ul>}
     </>
   );
 }
 
-function One({ o, run, busy, role, label }: { o: Order; run: (job: () => Promise<string>) => Promise<void>; busy: boolean; role: Role; label: () => void }) {
+function One({ o, run, busy, role, label, courier }: { courier: boolean; o: Order; run: (job: () => Promise<string>) => Promise<void>; busy: boolean; role: Role; label: () => void }) {
   const live = o.store_order_items.filter((i) => i.status !== "cancelled"), name = `Order ${o.order_number}`, in_ = (s: string[]) => live.filter((i) => s.includes(i.status));
   const ships = can(role, "fulfil"), toPack = unpaid(o) || !ships ? [] : in_(["confirmed", "processing"]), toSend = ships ? in_(["packed"]) : [], moving = o.shipments.filter((s) => s.status === "shipped"), canCancel = can(role, "care") && live.length > 0 && live.every((i) => ["pending", "confirmed", "processing", "packed"].includes(i.status));
   const values = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v).trim()])); };
@@ -57,15 +61,16 @@ function One({ o, run, busy, role, label }: { o: Order; run: (job: () => Promise
   return (
     <li aria-label={name}>
       <div><h2>{name}</h2><p>{said[o.status] ?? o.status}. {paidText(o)}.</p><p className="muted">{new Date(o.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p></div>
-      <div><ul>{o.store_order_items.map((i) => <li key={i.id}>{i.quantity} × {i.name}{i.variant_title && `, ${i.variant_title}`}{i.status === "cancelled" && <span className="muted"> cancelled</span>}</li>)}</ul><p>Total {money(o.total_paise)}</p>{o.customer_note && <p className="muted">Customer’s note: {o.customer_note}</p>}<Notes o={o} run={run} busy={busy} /></div>
+      <div><ul>{o.store_order_items.map((i) => <li key={i.id}>{i.quantity} × {i.name}{i.variant_title && `, ${i.variant_title}`}{i.status === "cancelled" && <span className="muted"> cancelled</span>}</li>)}</ul><p>Total {money(o.total_paise)}</p>{o.customer_note && <p className="muted">Customer’s note: {o.customer_note}</p>}<Messages list={o.outgoing_messages} /><Notes o={o} run={run} busy={busy} /></div>
       <address>{o.customer_name}<br />{o.address?.split("\n").map((l) => <span key={l}>{l}<br /></span>)}<a href={`tel:+91${o.phone}`}>{o.phone}</a>{o.email && <><br />{o.email}</>}</address>
       <div className="adm-do">
         {toPack.length > 0 && <button type="button" className="btn" disabled={busy} onClick={() => run(async () => { for (const i of toPack) await call("advance_order_item", { p_item: i.id, p_status: "packed" }); return `${name} is packed. Add the courier next.`; })}>Mark as packed</button>}
+        {toSend.length > 0 && !toPack.length && courier && <Book o={o} items={toSend} run={run} busy={busy} />}
         {toSend.length > 0 && !toPack.length && <form onSubmit={(e) => { const v = values(e); void run(async () => { await call("create_shipment", { p_items: toSend.map((i) => i.id), p_courier: v.courier, p_tracking: v.tracking, p_url: v.url || null }); return `${name} is on its way.`; }); }}>
-          <label>Courier<input name="courier" required minLength={2} /></label><label>Tracking number<input name="tracking" required minLength={4} /></label><label>Tracking link (optional)<input name="url" type="url" pattern="https://.*" placeholder="https://" /></label><button className="btn" disabled={busy}>Mark as sent</button></form>}
+          {courier && <p className="muted">Or enter another courier by hand:</p>}<label>Courier<input name="courier" required minLength={2} /></label><label>Tracking number<input name="tracking" required minLength={4} /></label><label>Tracking link (optional)<input name="url" type="url" pattern="https://.*" placeholder="https://" /></label><button className="btn" disabled={busy}>Mark as sent</button></form>}
         {ships && moving.map((s) => <Back key={`b${s.id}`} id={s.id} name={name} run={run} busy={busy} />)}
         {ships && moving.map((s) => <form key={s.id} onSubmit={(e) => { const v = values(e); void run(async () => { await call("update_shipment", { p_id: s.id, p_status: "delivered", p_note: v.who }); return `${name} is delivered.`; }); }}>
-          <p>{s.courier}, {s.tracking_number}</p><label>Who received it?<input name="who" required minLength={2} /></label><button className="btn" disabled={busy}>Mark as delivered</button></form>)}
+          <p>{s.courier}, {s.tracking_number}{s.news && <><br /><span className="muted">Courier says: {s.news.toLowerCase()}</span></>}{o.courier_bookings?.awb === s.tracking_number && o.courier_bookings.label_url && <><br /><a href={o.courier_bookings.label_url} target="_blank" rel="noopener noreferrer">Parcel label</a></>}{o.courier_bookings?.awb === s.tracking_number && o.courier_bookings.error && <><br /><span className="error">{o.courier_bookings.error}</span></>}</p><label>Who received it?<input name="who" required minLength={2} /></label><button className="btn" disabled={busy}>Mark as delivered</button></form>)}
         {returning(o).map((i) => <Return key={i.id} i={i} name={name} run={run} busy={busy} role={role} />)}
         {due(o).map((r) => { const byHand = o.payment_method === "cod" || !o.razorpay_payment_id; return (
           <form key={r.id} onSubmit={(e) => { const v = values(e); if (!confirm(`Refund ${money(r.amount_paise)} to ${o.customer_name}?`)) return; void run(async () => { const { data } = await db.auth.getSession(); await post("/api/admin/refund", { id: r.id, reference: v.reference }, { authorization: `Bearer ${data.session?.access_token}` }).catch((x: Error) => { throw { code: "P0001", message: x.message }; }); return `The refund for ${name.toLowerCase()} is sent.`; }); }}>
@@ -82,6 +87,30 @@ function One({ o, run, busy, role, label }: { o: Order; run: (job: () => Promise
         }); }}>Cancel order</button>}
       </div>
     </li>
+  );
+}
+
+const toldWords: Record<string, string> = { placed: "order received", sent: "on its way", delivered: "delivered", cancelled: "cancelled", refunded: "refund sent", return_approved: "return accepted", return_declined: "return declined", unpaid: "payment reminder" };
+/** What the shop has told the customer by itself, so staff know when to write. */
+function Messages({ list }: { list: Told[] }) {
+  const mine = list.filter((m) => toldWords[m.kind]), sent = mine.filter((m) => m.status === "sent"), failed = mine.filter((m) => m.status === "failed");
+  const say = (l: Told[]) => l.map((m) => `${toldWords[m.kind]} (${m.channel === "email" ? "email" : "WhatsApp"})`).join(", ");
+  return <>{sent.length > 0 && <p className="muted">Customer told: {say(sent)}</p>}{failed.length > 0 && <p className="error">Not delivered to the customer: {say(failed)}. {failed[0].error}</p>}</>;
+}
+/** Books the parcel with Shiprocket. */
+function Book({ o, items, run, busy }: { o: Order; items: Item[]; run: (job: () => Promise<string>) => Promise<void>; busy: boolean }) {
+  const known = items.reduce((n, i) => n + (i.products?.weight_grams ?? 0) * i.quantity, 0);
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget), v = (k: string) => Number(f.get(k)); void run(async () => {
+      const { data } = await db.auth.getSession();
+      const r = await post<{ courier: string; awb: string; pickup: boolean }>("/api/admin/courier", { id: o.id, weight: v("weight"), length: v("length"), breadth: v("breadth"), height: v("height") }, { authorization: `Bearer ${data.session?.access_token}` }).catch((x: Error) => { throw { code: "P0001", message: x.message }; });
+      return `Order ${o.order_number} is booked with ${r.courier}, tracking number ${r.awb}.${r.pickup ? " They will collect it. Print the parcel label next." : " Ask for the pickup in Shiprocket."}`;
+    }); }}>
+      {o.courier_bookings?.error && <p className="error">{o.courier_bookings.error}</p>}
+      <label>Weight with packing, in grams<input name="weight" type="number" min={1} max={30000} required defaultValue={known ? known + 100 : ""} /></label>
+      <div className="adm-box" role="group" aria-label="Size of the box in centimetres">{([["length", "Length", 15], ["breadth", "Width", 10], ["height", "Height", 5]] as const).map(([k, l, d]) => <label key={k}>{l}, cm<input name={k} type="number" min={1} max={200} required defaultValue={d} /></label>)}</div>
+      <button className="btn" disabled={busy}>Book with Shiprocket</button>
+    </form>
   );
 }
 

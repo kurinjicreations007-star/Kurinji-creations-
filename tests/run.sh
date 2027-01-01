@@ -20,6 +20,6 @@ npx next build
 wait "$lib"
 node_modules/.bin/next start -p 3000 & site=$!
 # The same site without its secret keys, the way it runs before online ordering is set up.
-env -u SUPABASE_SERVICE_ROLE_KEY -u RAZORPAY_KEY_ID -u RAZORPAY_KEY_SECRET node_modules/.bin/next start -p 3002 & plain=$!
+env -u SUPABASE_SERVICE_ROLE_KEY -u RAZORPAY_KEY_ID -u RAZORPAY_KEY_SECRET -u RESEND_API_KEY -u WHATSAPP_TOKEN -u SHIPROCKET_PASSWORD -u SHIPROCKET_WEBHOOK_TOKEN -u CRON_SECRET node_modules/.bin/next start -p 3002 & plain=$!
 for port in 3000 3002; do for _ in $(seq 40); do curl -sf -o /dev/null http://localhost:$port && break; sleep .25; done; done
-npx playwright test --trace off --project=shop --project=orders --project=accounts --project=admin --project=manage "$@"
+npx playwright test --trace off --project=shop --project=orders --project=accounts --project=admin --project=manage --project=connect "$@"

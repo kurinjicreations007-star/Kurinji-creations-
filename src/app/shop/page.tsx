@@ -13,7 +13,7 @@ async function load({ searchParams }: Props) {
   const pieces = await getPieces(), f = parse(await searchParams), type = typesOf(pieces).find((t) => t.slug === f.type);
   return { pieces, f: { ...f, type: type?.slug ?? "" }, title: f.q ? `Results for “${f.q}”` : type?.name ?? (f.occasion?.length === 1 && !type ? `${f.occasion[0]} pieces` : "All pieces") };
 }
-export async function generateMetadata(props: Props): Promise<Metadata> { const { f, title } = await load(props); return { title, ...(f.q && { robots: { index: false } }) }; }
+export async function generateMetadata(props: Props): Promise<Metadata> { const { f, title } = await load(props); return { title, alternates: { canonical: f.type ? `/shop?type=${f.type}` : "/shop" }, ...(f.q && { robots: { index: false } }) }; }
 
 export default async function Shop(props: Props) {
   const { pieces, f, title } = await load(props), { items, facets, types } = find(pieces, f), shown = items.slice(0, f.page * pageSize);

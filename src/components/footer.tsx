@@ -3,8 +3,9 @@ import Link from "next/link";
 import { shop, typesOf, whatsappLink } from "@/data/shop";
 import { getPieces } from "@/lib/pieces";
 import { Strand } from "./strand";
+import { StatsChoice } from "./tracking";
 
-export async function Footer() {
+export async function Footer({ stats }: { stats: boolean }) {
   return (
     <footer className="foot">
       <Strand />
@@ -22,6 +23,17 @@ export async function Footer() {
             <li><Link href="/account">Your account and orders</Link></li>
             <li><Link href="/made-to-order">Made to order</Link></li>
             <li><Link href="/help">Ordering, sizes and care</Link></li>
+          </ul>
+        </nav>
+        <nav aria-label="Policies">
+          <h2>Good to know</h2>
+          <ul>
+            <li><Link href="/shipping">Delivery</Link></li>
+            <li><Link href="/returns">Returns and refunds</Link></li>
+            <li><Link href="/terms">Terms</Link></li>
+            <li><Link href="/privacy">Privacy</Link></li>
+            <li><Link href="/contact">Contact and complaints</Link></li>
+            {stats && <li><StatsChoice /></li>}
           </ul>
         </nav>
       </div>

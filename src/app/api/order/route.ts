@@ -1,4 +1,5 @@
 import { check, phoneDigits, type Delivery } from "@/lib/order";
+import { canWhatsapp, tellPeople } from "@/lib/messages";
 import { refreshPieces } from "@/lib/refresh";
 import { canPayOnline, createPayment, payDetails } from "@/lib/razorpay";
 import { admin, bagItems, body, handle, HttpError, json, limit, rpc, str, userOf } from "@/lib/server";
@@ -19,11 +20,12 @@ export const POST = handle(async (req) => {
   await rpc("expire_unpaid_orders", {});
   const o = await rpc<Placed>("place_order", { p_user: user, p_verified_phone: null, p: {
     idempotency_key: key, items, payment_method: online ? "razorpay" : "cod", coupon: str(b.coupon, 40), delivery: b.delivery === "express" ? "express" : "standard", note: d.note, expected_total_paise: b.expected,
-    address: { name: d.name, phone: phoneDigits(d.phone), email: d.email, line1: d.address, city: d.city, state: d.state, pincode: d.pin },
+    // A ticked box is the permission to write on WhatsApp, kept with the order.
+    address: { ...(b.whatsapp === true && canWhatsapp() && { whatsapp: true }), name: d.name, phone: phoneDigits(d.phone), email: d.email, line1: d.address, city: d.city, state: d.state, pincode: d.pin },
   } });
   refreshPieces(); // the shop shows the new stock
-  const base = { id: o.id, token: o.access_token, number: o.order_number, mine: !!user };
-  if (o.payment_method === "cod" || o.payment_status === "paid") return json({ ...base, placed: true });
+  const base = { id: o.id, token: o.access_token, number: o.order_number, total: o.total_paise, mine: !!user };
+  if (o.payment_method === "cod" || o.payment_status === "paid") { tellPeople(); return json({ ...base, placed: true }); }
   let ref = o.razorpay_order_id;
   if (!ref) {
     try {

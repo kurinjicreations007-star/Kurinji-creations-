@@ -7,9 +7,11 @@ import { AccountSync } from "@/components/account-sync";
 import { BagDrawer } from "@/components/bag-drawer";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { Tracking } from "@/components/tracking";
 import { Visit } from "@/components/visit";
 import { PiecesProvider } from "@/components/pieces-provider";
 import { shop } from "@/data/shop";
+import { getTracking } from "@/lib/contact";
 import { getHomeText } from "@/lib/home";
 import { getPieces } from "@/lib/pieces";
 
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#010511", colorScheme: "dark" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [pieces, { announcement }] = await Promise.all([getPieces(), getHomeText()]);
+  const [pieces, { announcement }, tracking] = await Promise.all([getPieces(), getHomeText(), getTracking()]);
   return (
     <html lang="en-IN">
       <body>
@@ -36,7 +38,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <AccountSync />
           <Visit />
         </PiecesProvider>
-        <Footer />
+        <Footer stats={!!(tracking.ga4 || tracking.pixel)} />
+        {(tracking.ga4 || tracking.pixel) && <Tracking {...tracking} />}
       </body>
     </html>
   );

@@ -1,3 +1,4 @@
+import { tellPeople } from "@/lib/messages";
 import { confirmPayment, noteFailure, signed, type Payment } from "@/lib/razorpay";
 import { admin, isId, json, rpc } from "@/lib/server";
 
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
     if (event === "refund.processed" || event === "refund.failed") {
       const id = back?.notes?.refund_id, ok = event === "refund.processed";
       if (isId(id)) await rpc("settle_refund", { p_id: id, p_ok: ok, p_ref: back.id, p_error: ok ? null : "The bank rejected the refund" });
-      return json({ received: true });
+      tellPeople(); return json({ received: true });
     }
     if (!p?.order_id) return json({ received: true });
     const [o] = await admin<{ id: string; total_paise: number }[]>(`store_orders?razorpay_order_id=eq.${encodeURIComponent(p.order_id)}&select=id,total_paise`);
@@ -19,6 +20,7 @@ export async function POST(req: Request) {
     // After a failure the stock stays held until the time to pay is over, so the customer can try another way.
     if (event === "payment.failed") await noteFailure(o.id, p, p.error_description ?? "");
     else if (event === "payment.captured" || event === "order.paid") await confirmPayment(o, p, null);
+    tellPeople();
     return json({ received: true });
   } catch (e) { console.error(e); return json({ error: "Not processed." }, 500); }
 }

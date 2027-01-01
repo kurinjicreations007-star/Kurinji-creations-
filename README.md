@@ -28,6 +28,11 @@ npm test         # starts a local copy of the database from nothing, builds agai
 | Sales figures | database function `shop_report()` |
 | Prices, orders, stock and refunds | database functions `price_cart()`, `place_order()` and those after them |
 | Taking payments | `src/app/api`, `src/lib/razorpay.ts` |
+| Messages to customers | written down by the database in `outgoing_messages`, sent by `src/lib/messages.ts`, worded in `src/lib/message-text.ts` |
+| Booking a courier | `src/lib/shiprocket.ts`, `src/app/api/admin/courier` |
+| Visitor statistics, only after a yes | `src/lib/track.ts`, `src/components/tracking.tsx` |
+| Product list for Google and Meta | `/feed.xml`, `src/lib/feed.ts` |
+| Policy pages | `src/app/{contact,shipping,returns,terms,privacy}`, with the facts from Shop details in the admin |
 | Database | `supabase/migrations`, in order, on an empty Supabase project |
 
 The whole catalogue is loaded at once and searched in the page, which is quick for some hundreds of products. Past about a thousand, move the search into the database.
@@ -64,6 +69,17 @@ To add or change many products, use the spreadsheet under Products: download it,
 The overview counts visits as daily totals only. No record of who visited is kept.
 
 Run new migrations before deploying the code that needs them, because the site cannot be built without them. The WhatsApp number and Instagram link are in `src/data/shop.ts`.
+
+## Connect other services
+
+All of these are optional and off until their variables from `.env.example` are in Vercel. Shop details in the admin shows which are on. They were built against stand-ins, not the real services, so try each one with an order of your own first.
+
+1. **Emails (Resend).** Confirm a domain you own at resend.com; a `vercel.app` address cannot send email. Customers then hear when an order is placed, sent, delivered, cancelled or refunded, and can ask to be told when a piece is back. New orders are also sent to the shop's own email.
+2. **WhatsApp.** In WhatsApp Manager, create the templates shown under Shop details, with exactly those names and words. Only customers who tick the box at checkout get these messages.
+3. **Shiprocket.** Create an API user (Settings, API). Add a webhook to `https://your-site/api/parcel-news` with your `SHIPROCKET_WEBHOOK_TOKEN` as its token. A parcel reported as delivered moves the order on; one on its way back is shown to staff, who decide. Check on the first cash on delivery parcel that Shiprocket collects the same amount as the order.
+4. **Google and Meta.** Enter the ids under Shop details. Give `https://your-site/feed.xml` to Google Merchant Center and Meta Commerce Manager once customers can pay on the site, because Google expects that.
+
+Messages that could not be sent are tried again up to five times, when something else is sent or by the daily clean-up (`vercel.json`). Nothing older than two days is sent.
 
 ## Logo
 

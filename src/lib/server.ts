@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { supabaseKey, supabaseUrl } from "./supabase";
 
 /** Everything here uses the secret key, so it runs only on the server. Without the key the shop still works and takes orders on WhatsApp. */
@@ -67,6 +67,31 @@ export async function userOf(req: Request): Promise<string | null> {
   if (!/^Bearer eyJ/.test(authorization)) return null;
   const user = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: { apikey: supabaseKey, authorization }, cache: "no-store", signal: AbortSignal.timeout(8_000) }).then((r) => (r.ok ? r.json() : null), () => null);
   return isId(user?.id) ? user.id : null;
+}
+
+/** Does this request come from someone on the staff who may do this? The database decides. */
+export async function needStaff(req: Request, perm: string, otherwise: string) {
+  const authorization = req.headers.get("authorization") ?? "";
+  if (!authorization.startsWith("Bearer ") || (await asPerson<boolean>(req, "has_perm", { p: perm }).catch(() => false)) !== true) throw new HttpError(403, otherwise);
+}
+/** Calls a database function with the person's own sign-in, so that their role decides and their name is recorded. */
+export async function asPerson<T = unknown>(req: Request, name: string, args: object): Promise<T> {
+  const res = await fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: supabaseKey, authorization: req.headers.get("authorization") ?? "", "content-type": "application/json" }, body: JSON.stringify(args), cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const text = await res.text(), data = text ? JSON.parse(text) : null;
+  if (res.ok) return data as T;
+  if (data?.code === "P0001") throw new HttpError(409, data.message);
+  if (res.status === 401 || res.status === 403) throw new HttpError(403, "Your sign-in has ended, or your role does not allow this.");
+  throw new Error(`Database ${res.status} on ${name}: ${data?.code} ${data?.message}`);
+}
+/** Where an outside service answers. Tests point this at a stand-in on the same machine; any other host is ignored. */
+export function serviceUrl(setting: string, real: string) {
+  const other = process.env[setting];
+  return other && process.env.VERCEL_ENV !== "production" && new URL(other).hostname === "127.0.0.1" ? other : real;
+}
+/** Compares a secret without giving away, by its timing, how much of it was right. */
+export function sameSecret(given: string | null, secret: string | undefined) {
+  const hash = (v: string) => createHash("sha256").update(v).digest();
+  return !!secret && !!given && timingSafeEqual(hash(given), hash(secret));
 }
 
 export type OrderRow = {

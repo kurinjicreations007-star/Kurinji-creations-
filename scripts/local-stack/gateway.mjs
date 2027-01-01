@@ -1,6 +1,6 @@
 // LOCAL DEVELOPMENT ONLY. One origin that behaves like a hosted Supabase project:
 // /auth/v1 -> Supabase Auth, /rest/v1 -> PostgREST, /storage/v1 -> files on disk with RLS checked in Postgres.
-// It also hosts a stand-in for Razorpay's API under /razorpay so payment code can be exercised offline.
+// It also hosts stand-ins for Razorpay, Resend, WhatsApp and Shiprocket, so the code that talks to them can be exercised offline.
 import http from "node:http";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -69,12 +69,40 @@ async function razorpay(req, res, url) {
   if (m[2]) { if ((pay.refunded ?? 0) + b.amount > pay.amount) return json(res, 400, { error: { description: "The refund amount is greater than the captured amount" } }); pay.refunded = (pay.refunded ?? 0) + b.amount; return json(res, 200, { id: id("rfnd_"), payment_id: pay.id, amount: b.amount, status: "processed" }); }
   json(res, 200, pay);
 }
+// What was "sent", so a test can read it. An address starting with "broken" is refused, and one starting with "slow" fails the first time.
+const inbox = [], seen = new Map();
+async function mail(req, res, url) {
+  const raw = await body(req);
+  if (url.pathname === "/inbox") return json(res, 200, inbox);
+  const b = JSON.parse(raw), whatsapp = url.pathname.startsWith("/whatsapp"), to = whatsapp ? b.to : b.to?.[0], key = req.headers["idempotency-key"];
+  if (!/^Bearer local_/.test(req.headers.authorization ?? "")) return json(res, 401, { message: "API key is invalid" });
+  if (to?.startsWith("broken")) return json(res, 422, { message: "Invalid `to` field." });
+  if (to?.startsWith("slow") && !seen.has(to)) { seen.set(to, 1); return json(res, 503, { message: "Try again later" }); }
+  if (key && seen.has(key)) return json(res, 200, { id: seen.get(key) });
+  const id = randomUUID(); if (key) seen.set(key, id); inbox.push({ via: whatsapp ? "whatsapp" : "email", to, body: b });
+  json(res, 200, whatsapp ? { messages: [{ id }] } : { id });
+}
+// Shiprocket. PIN codes starting with 9 have no courier until /shiprocket/fix is called.
+const parcels = new Map(); let fixed = false;
+async function shiprocket(req, res, url) {
+  const p = url.pathname.replace("/shiprocket", ""), raw = await body(req), b = raw.length ? JSON.parse(raw) : {};
+  if (p === "/fix") { fixed = true; return json(res, 200, {}); }
+  if (p === "/parcels") return json(res, 200, [...parcels.values()]);
+  if (p === "/auth/login") return b.password === "local_ship" ? json(res, 200, { token: "ship-token" }) : json(res, 403, { message: "Invalid email and password combination" });
+  if (req.headers.authorization !== "Bearer ship-token") return json(res, 401, { message: "Token has expired" });
+  if (p === "/orders/create/adhoc") { const id = 1000 + parcels.size; parcels.set(String(id), { id, ...b }); return json(res, 200, { order_id: id + 5000, shipment_id: id, status: "NEW" }); }
+  const s = parcels.get(String([b.shipment_id].flat()[0])); if (!s) return json(res, 404, { message: "Shipment not found" });
+  if (p === "/courier/assign/awb") { if (s.billing_pincode.startsWith("9") && !fixed) return json(res, 200, { awb_assign_status: 0, response: { data: "No courier serves this PIN code" } }); s.awb = `SRTEST${s.id}`; return json(res, 200, { awb_assign_status: 1, response: { data: { awb_code: s.awb, courier_name: "Blue Dart" } } }); }
+  if (p === "/courier/generate/pickup") return json(res, 200, { pickup_status: 1 });
+  if (p === "/courier/generate/label") return json(res, 200, { label_created: 1, label_url: `https://labels.example/${s.awb}.pdf` });
+  json(res, 404, {});
+}
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
   if (url.pathname.startsWith("/auth/v1")) return proxy(req, res, AUTH_PORT, req.url.replace("/auth/v1", "") || "/");
   if (url.pathname.startsWith("/rest/v1")) return proxy(req, res, REST_PORT, req.url.replace("/rest/v1", "") || "/");
-  const run = url.pathname.startsWith("/storage/v1") ? storage : url.pathname.startsWith("/razorpay") ? razorpay : null;
+  const run = url.pathname.startsWith("/storage/v1") ? storage : url.pathname.startsWith("/razorpay") ? razorpay : url.pathname.startsWith("/shiprocket") ? shiprocket : /^\/(resend|whatsapp|inbox)/.test(url.pathname) ? mail : null;
   if (!run) return json(res, 404, { message: "not found" });
   run(req, res, url).catch(e => json(res, 500, { message: String(e) }));
 }).listen(Number(PORT), () => console.log("gateway on", PORT));

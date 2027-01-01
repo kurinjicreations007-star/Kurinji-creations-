@@ -6,6 +6,7 @@ import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from "rea
 import { typesOf } from "@/data/shop";
 import { search } from "@/lib/search";
 import { forgetSearches, rememberSearch, useStore } from "@/lib/store";
+import { track } from "@/lib/track";
 import { Close, Search } from "./icons";
 import { usePieces } from "./pieces-provider";
 import { Price } from "./price";
@@ -16,8 +17,8 @@ export function SearchBox() {
   const pieces = usePieces(), router = useRouter(), { searches } = useStore(), box = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState(""), q = useDeferredValue(text.trim());
   const found = useMemo(() => search(pieces, q), [pieces, q]);
-  const close = () => box.current?.close(), keep = () => { if (q) rememberSearch(q); close(); };
-  const submit = (e: FormEvent) => { e.preventDefault(); const typed = text.trim(); if (!typed) return; rememberSearch(typed); close(); router.push(address(typed)); };
+  const close = () => box.current?.close(), keep = () => { if (q) { rememberSearch(q); track("search", [], { words: q }); } close(); };
+  const submit = (e: FormEvent) => { e.preventDefault(); const typed = text.trim(); if (!typed) return; rememberSearch(typed); track("search", [], { words: typed }); close(); router.push(address(typed)); };
   return (
     <>
       <button type="button" className="tool" aria-label="Search" onClick={() => { setText(""); box.current?.showModal(); }}><Search /></button>

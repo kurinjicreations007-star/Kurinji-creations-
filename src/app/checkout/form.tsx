@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AddressFields } from "@/components/address-fields";
 import { SampleNote } from "@/components/sample-note";
@@ -10,19 +9,20 @@ import { placeOf, samePlace } from "@/lib/address";
 import { arrives, check, orderMessage, phoneDigits, type Delivery, type Quote } from "@/lib/order";
 import { pay, post, type PayDetails } from "@/lib/pay";
 import type { Selling } from "@/lib/selling";
+import { settle, track } from "@/lib/track";
 import { countVisit } from "@/lib/visits";
 import { emptyBag, rememberOrder, setCoupon, setPin, useStore } from "@/lib/store";
 
 const blank: Delivery = { name: "", phone: "", email: "", address: "", city: "", state: "Tamil Nadu", pin: "", note: "" };
 const order: (keyof Delivery)[] = ["name", "phone", "email", "address", "city", "pin", "state"];
 const money = (paise: number) => rupees(paise / 100);
-type Placed = { id: string; token: string; number: number; placed: boolean; mine: boolean; pay: PayDetails };
+type Placed = { id: string; token: string; number: number; placed: boolean; mine: boolean; total: number; pay: PayDetails };
 
 export function CheckoutForm({ selling }: { selling: Selling }) {
-  const { ready, lines, total, pin, coupon } = useStore(), router = useRouter();
+  const { ready, lines, total, pin, coupon } = useStore();
   const [typed, setTyped] = useState<Partial<Delivery>>({}), [errors, setErrors] = useState<ReturnType<typeof check>>({}), [sent, setSent] = useState<{ ref: string; url: string }>(), [done, setDone] = useState(false);
   const [quote, setQuote] = useState<Quote>(), [quoted, setQuoted] = useState(""), [again, setAgain] = useState(0), [problem, setProblem] = useState(""), [busy, setBusy] = useState(""), [code, setCode] = useState("");
-  const [method, setMethod] = useState<"razorpay" | "cod">(selling.online ? "razorpay" : "cod"), [delivery, setDelivery] = useState<"standard" | "express">("standard"), [chat, setChat] = useState(false);
+  const [method, setMethod] = useState<"razorpay" | "cod">(selling.online ? "razorpay" : "cod"), [delivery, setDelivery] = useState<"standard" | "express">("standard"), [chat, setChat] = useState(false), [news, setNews] = useState(false);
   const attempt = useRef<{ body: string; key: string }>(undefined);
   const [who, setWho] = useState<Customer>(), [chosen, setChosen] = useState(""), [keep, setKeep] = useState(true);
   const from = who?.addresses.find((a) => a.id === chosen);
@@ -34,6 +34,8 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
   useEffect(() => { if (signedInHere()) customer().then((c) => { if (c) { setWho(c); setChosen(c.addresses[0]?.id ?? ""); } }, () => undefined); }, []);
   const started = ready && lines.length > 0;
   useEffect(() => { if (started) countVisit("checkout"); }, [started]);
+  const things = () => lines.map((l) => ({ id: l.variant?.id ?? l.piece.id, name: l.piece.name, price: l.price, quantity: l.qty, type: l.piece.type.name }));
+  useEffect(() => { if (started) track("checkout", things()); }, [started]); // once, with the bag as it was
   // The database works out the bill again whenever something that affects it changes.
   useEffect(() => {
     if (!ask) return;
@@ -62,7 +64,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
   const fresh = quoted === ask ? quote : undefined;
   const place = async () => {
     if (busy || !fresh) return;
-    const body = { items, coupon: fresh.coupon ?? "", delivery, payment_method: method, address: d, note: d.note, expected: fresh.total_paise }, same = JSON.stringify(body);
+    const body = { items, coupon: fresh.coupon ?? "", delivery, payment_method: method, address: d, whatsapp: news, note: d.note, expected: fresh.total_paise }, same = JSON.stringify(body);
     // The same order keeps the same key, so a double tap or a retry can never place it twice.
     if (attempt.current?.body !== same) attempt.current = { body: same, key: crypto.randomUUID() };
     setBusy("Placing your order…"); setProblem("");
@@ -76,7 +78,9 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     // Whatever happens in the payment window, the order exists and its page can open the payment again.
     if (!o.placed) { setBusy("Waiting for your payment…"); state = await pay(o.id, o.token, o.pay).catch(() => "closed"); }
     setBusy("done"); if (state !== "closed") emptyBag();
-    router.replace(`/order/${o.id}?token=${o.token}${state === "waiting" ? "&waiting=1" : ""}`);
+    if (state === "paid") { track("purchase", things(), { value: o.total / 100, order: o.number }); await settle(); }
+    // A fresh page load, so nothing that counts visits comes along to the private order page.
+    location.replace(`/order/${o.id}?token=${o.token}${state === "waiting" ? "&waiting=1" : ""}`);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -86,7 +90,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     if (online) { void place(); return; }
     const ref = "KC-" + Array.from(crypto.getRandomValues(new Uint8Array(5)), (n) => "23456789ABCDEFGHJKMNPQRSTVWXYZ"[n % 30]).join("");
     const url = whatsappLink(orderMessage(ref, lines, d));
-    setSent({ ref, url }); countVisit("whatsapp"); window.open(url, "_blank", "noopener,noreferrer"); window.scrollTo(0, 0);
+    setSent({ ref, url }); countVisit("whatsapp"); track("whatsapp", things()); window.open(url, "_blank", "noopener,noreferrer"); window.scrollTo(0, 0);
   };
   const radio = (name: string, on: boolean, pick: () => void, title: string, note: string, off = false) => <label className={off ? "pick off" : "pick"}><input type="radio" name={name} checked={on} disabled={off} onChange={pick} /><span>{title}<span className="muted">{note}</span></span></label>;
   const problems = quote?.problems ?? [], payable = method === "cod" ? quote?.cod_available : selling.online;
@@ -100,6 +104,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
         <div className="fields">
           <AddressFields d={d} errors={errors} set={set} email={online} />
           <div className="field wide"><label htmlFor="note">Note for us (optional)</label><textarea id="note" name="note" rows={2} maxLength={400} value={d.note} onChange={(e) => set("note", e.target.value)} /></div>
+          {online && selling.whatsapp && <label className="adm-check wide"><input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} />Send me news about this order on WhatsApp</label>}
           {online && newAddress && <label className="adm-check wide"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Keep this address in my account</label>}
         </div>
         {online && <>
@@ -137,6 +142,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
           {problems.map((p) => <p key={p.message} className="error" role="alert">{p.message} {p.code !== "pincode" && <Link href="/bag">Change your bag</Link>}</p>)}
           {problem && <p className="error" role="alert">{problem.replace(/^Prices: /, "")} {problem.startsWith("Prices: ") && <button type="button" className="textbtn" onClick={() => setAgain(again + 1)}>Try again</button>}</p>}
           <button className="btn" type="submit" disabled={!!busy || !fresh || !payable || problems.length > 0}>{busy || (!quote ? "Working out your total…" : method === "cod" ? "Place order" : `Pay ${money(quote.total_paise)}`)}</button>
+          <p className="muted">We use your details to deliver this order{selling.email && " and to write to you about it"}. See our <Link href="/privacy">privacy page</Link>, <Link href="/terms">terms</Link> and <Link href="/returns">returns</Link>.</p>
           <button type="button" className="textbtn" onClick={() => setChat(true)}>Order on WhatsApp instead</button>
         </>}
         <SampleNote show={sample} />

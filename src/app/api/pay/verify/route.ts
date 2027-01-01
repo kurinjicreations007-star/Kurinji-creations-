@@ -1,3 +1,4 @@
+import { tellPeople } from "@/lib/messages";
 import { confirmPayment, getPayment, signed } from "@/lib/razorpay";
 import { body, handle, HttpError, json, limit, openOrder, str } from "@/lib/server";
 
@@ -10,5 +11,6 @@ export const POST = handle(async (req) => {
   const p = await getPayment(id);
   if (p.order_id !== ref) throw new HttpError(400, "This payment belongs to another order.");
   if ((await confirmPayment(o, p, signature)) !== "paid") throw new HttpError(409, "The bank has not finished this payment yet.");
+  tellPeople();
   return json({ ok: true });
 });

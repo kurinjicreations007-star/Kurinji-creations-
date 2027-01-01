@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { whatsappLink } from "@/data/shop";
 import { deliveryWords } from "@/lib/order";
 import { getSelling } from "@/lib/selling";
-export const metadata: Metadata = { title: "Ordering, sizes and care", description: "How to order from Kurinji Creations, find your ring or bangle size, and look after your jewellery." };
+export const metadata: Metadata = { title: "Ordering, sizes and care", description: "How to order from Kurinji Creations, find your ring or bangle size, and look after your jewellery.", alternates: { canonical: "/help" } };
 
 const rings = [8, 10, 12, 14, 16, 18, 20], bangles = [["2.2", "54.0"], ["2.4", "57.2"], ["2.6", "60.3"], ["2.8", "63.5"]];
 export default async function Help() {
@@ -15,7 +16,7 @@ export default async function Help() {
           <p>Keep the link to your order page. It shows when your order is packed and sent.</p></>
           : <p>Add pieces to your bag and enter your address. The site writes an order message and opens WhatsApp, where you press send. We reply to confirm the pieces, the delivery charge and how to pay. Nothing is charged on this site.</p>}</section>
       <section id="returns"><h2>Delivery and returns</h2>
-        <p>{s.orders ? `${deliveryWords(s)} ${s.pins ? "Enter your PIN code on any piece to see when it arrives." : "Ask us how long delivery takes to your PIN code."}` : "Delivery time and cost depend on your PIN code and the piece, so we tell you both before you pay."} Ask us about returns and exchanges before you order.</p></section>
+        <p>{s.orders ? `${deliveryWords(s)} ${s.pins ? "Enter your PIN code on any piece to see when it arrives." : "Ask us how long delivery takes to your PIN code."}` : "Delivery time and cost depend on your PIN code and the piece, so we tell you both before you pay."} </p><p>Read more about <Link href="/shipping">delivery</Link> and <Link href="/returns">returns and refunds</Link>.</p></section>
       <section id="sizes"><h2>Find your size</h2>
         <p>For a ring, wrap a strip of paper around your finger, mark where it meets, and measure the length. For a bangle, measure across the inside of one that fits. If you fall between two sizes, take the larger one.</p>
         <div className="tables">
