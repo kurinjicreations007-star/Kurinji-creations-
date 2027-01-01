@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/json-ld";
 import { PieceCard } from "@/components/piece-card";
 import { SampleNote } from "@/components/sample-note";
-import { typesOf } from "@/data/shop";
+import { shop, typesOf } from "@/data/shop";
+import { getDetails } from "@/lib/contact";
 import { find, pageSize, parse, toAddress, type Params } from "@/lib/filter";
 import { getPieces } from "@/lib/pieces";
 import { Controls } from "./controls";
@@ -16,10 +18,11 @@ async function load({ searchParams }: Props) {
 export async function generateMetadata(props: Props): Promise<Metadata> { const { f, title } = await load(props); return { title, alternates: { canonical: f.type ? `/shop?type=${f.type}` : "/shop" }, ...(f.q && { robots: { index: false } }) }; }
 
 export default async function Shop(props: Props) {
-  const { pieces, f, title } = await load(props), { items, facets, types } = find(pieces, f), shown = items.slice(0, f.page * pageSize);
+  const [{ pieces, f, title }, d] = await Promise.all([load(props), getDetails()]), { items, facets, types } = find(pieces, f), shown = items.slice(0, f.page * pageSize);
   const link = (type: string) => toAddress({ q: f.q, type, sort: f.sort, stock: false, offer: false, page: 1 });
   return (
     <div className="wrap page">
+      {title === "All pieces" && <JsonLd data={{ "@type": "OnlineStore", name: shop.name, url: shop.url, logo: `${shop.url}/brand/logo.webp`, sameAs: [shop.instagram], contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: `+${shop.whatsapp}`, ...(d.email && { email: d.email }) } }} />}
       <h1>{title}</h1>
       <nav className="chips" aria-label="Type of piece">
         <Link href={link("")} aria-current={!f.type ? "page" : undefined}>All</Link>

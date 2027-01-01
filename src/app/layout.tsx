@@ -14,7 +14,7 @@ import { Visit } from "@/components/visit";
 import { PiecesProvider } from "@/components/pieces-provider";
 import { shop } from "@/data/shop";
 import { getTracking } from "@/lib/contact";
-import { getHomeText } from "@/lib/home";
+import { getAnnouncement } from "@/lib/home";
 import { getPieces } from "@/lib/pieces";
 
 const description = "Handcrafted jewellery and accessories in sapphire blue and silver: necklaces, earrings, rings, bangles, anklets and hairpins.";
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#010511", colorScheme: "dark" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [pieces, { announcement }, tracking] = await Promise.all([getPieces(), getHomeText(), getTracking()]);
+  const [pieces, announcement, tracking] = await Promise.all([getPieces(), getAnnouncement(), getTracking()]);
   return (
     <html lang="en-IN">
       <body>

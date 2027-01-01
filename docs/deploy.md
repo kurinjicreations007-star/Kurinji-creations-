@@ -5,7 +5,7 @@
 1. Work on a branch. GitHub runs every test (`.github/workflows/check.yml`).
 2. Changes to the database come first: take a backup (admin, Shop health), then run the new files in `supabase/migrations` in order, each once. They only add, so the live site keeps working meanwhile.
 3. Merge to `main`. Vercel builds and publishes it. If the build fails, the old version stays up.
-4. Open `/api/health`, the home page, one piece and the checkout.
+4. Open `/api/health`, the shop, one piece and the checkout.
 
 **Undo:** in Vercel, open Deployments, choose the last good one and press Instant Rollback. Leave the database as it is, because older code works with newer tables.
 

@@ -6,7 +6,7 @@ import { useWork } from "./use-work";
 
 type Person = { id: string; email: string; role: Role; you: boolean };
 const roles: Record<Role, [string, string]> = {
-  owner: ["Owner", "Everything, including staff, delivery charges and payment."], manager: ["Manager", "Products, stock, orders, refunds, customers, reviews, coupons, the home page and sales figures."],
+  owner: ["Owner", "Everything, including staff, delivery charges and payment."], manager: ["Manager", "Products, stock, orders, refunds, customers, reviews, coupons, the shop message and sales figures."],
   support: ["Support", "Sees orders, can cancel them, answers returns, customers, reviews and questions."], warehouse: ["Warehouse", "Packs, sends and receives parcels, and changes stock."],
 };
 const load = async () => { const { data, error } = await db.rpc("list_staff"); if (error) throw error; return data as Person[]; };

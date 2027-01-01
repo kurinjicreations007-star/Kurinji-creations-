@@ -11,6 +11,8 @@ const config: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" /* the four products from the earlier website */ }, { protocol: db.protocol.slice(0, -1) as "http" | "https", hostname: db.hostname, port: db.port, pathname: "/storage/v1/object/public/**" }],
     dangerouslyAllowLocalIP: db.hostname === "127.0.0.1", // tests only
   },
+  // The shop opens on its pieces. Temporary, so that browsers do not remember it if a home page comes back.
+  redirects: async () => [{ source: "/", destination: "/shop", permanent: false }],
   headers: async () => [{
     source: "/:path*",
     headers: [

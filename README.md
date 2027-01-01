@@ -64,7 +64,7 @@ Open `/admin` and sign in. Each person sees only the screens their role allows, 
 | Role | Can use |
 | --- | --- |
 | Owner | Everything, including staff, delivery charges and payment |
-| Manager | Overview, orders, refunds, products, stock, customers, reviews, coupons, home page |
+| Manager | Overview, orders, refunds, products, stock, customers, reviews, coupons, shop message |
 | Support | Orders (cancelling, answering returns), customers, reviews and questions |
 | Warehouse | Orders (packing, sending, receiving), stock |
 

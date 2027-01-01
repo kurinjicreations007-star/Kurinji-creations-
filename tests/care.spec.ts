@@ -21,7 +21,7 @@ const no = (page: Page) => page.evaluate(() => (window as unknown as { no: strin
 
 test("the security rules block nothing the shop needs", async ({ page }) => {
   await blocked(page); const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
-  for (const path of ["/", "/shop", "/piece/test-chain", "/bag", "/checkout", "/account", "/saved", "/help", "/made-to-order", "/contact", "/privacy"]) { await page.goto(path); await page.waitForLoadState("networkidle"); expect(await no(page), path).toEqual([]); }
+  for (const path of ["/", "/piece/test-chain", "/bag", "/checkout", "/account", "/saved", "/help", "/made-to-order", "/contact", "/privacy"]) { await page.goto(path); await page.waitForLoadState("networkidle"); expect(await no(page), path).toEqual([]); }
   await enter(page, "Overview"); for (const tab of await page.getByRole("navigation", { name: "Manage" }).getByRole("button").allTextContents()) { await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: tab, exact: true }).click(); await page.waitForLoadState("networkidle"); expect(await no(page), tab).toEqual([]); }
   expect(errors).toEqual([]);
 });

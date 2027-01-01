@@ -25,7 +25,7 @@ const send = async (r: APIRequestContext, who: string, items: string[]) => { for
 const order = async (r: APIRequestContext, id: string) => (await get(r, `store_orders?id=eq.${id}&select=status,payment_status,total_paise`))[0];
 
 test("each role sees its own screens, and the database refuses the rest", async ({ browser, request }) => {
-  const screens = { owner: ["Overview", "Orders", "Products", "Stock", "Customers", "Reviews", "Coupons", "Home page", "Delivery and payment", "Shop details", "Staff", "Shop health"], manager: ["Overview", "Orders", "Products", "Stock", "Customers", "Reviews", "Coupons", "Home page"], support: ["Orders", "Customers", "Reviews"], warehouse: ["Orders", "Stock"] };
+  const screens = { owner: ["Overview", "Orders", "Products", "Stock", "Customers", "Reviews", "Coupons", "Shop message", "Delivery and payment", "Shop details", "Staff", "Shop health"], manager: ["Overview", "Orders", "Products", "Stock", "Customers", "Reviews", "Coupons", "Shop message"], support: ["Orders", "Customers", "Reviews"], warehouse: ["Orders", "Stock"] };
   for (const [who, list] of Object.entries(screens)) { const page = await (await browser.newContext()).newPage(); await enter(page, undefined, who); await expect(page.getByRole("navigation", { name: "Manage" }).getByRole("button")).toHaveText(list); await page.close(); }
   const o = await buy(request), [p] = await get(request, "products?slug=eq.test-chain&select=id"), none = "00000000-0000-0000-0000-000000000000", tries: [string, object, string[]][] = [
     ["list_staff", {}, ["owner"]], ["set_staff", { p_email: "nobody@demo.test", p_role: "owner" }, []], ["shop_report", { p_days: 7 }, ["owner", "manager"]], ["list_customers", {}, ["owner", "manager", "support"]], ["adjust_stock", { p_product: p.id, p_variant: null, p_delta: 1, p_reason: "Test" }, ["owner", "manager", "warehouse"]],
@@ -109,12 +109,11 @@ test("a buyer reviews a delivered piece, and it is shown once staff approve it",
   await r.getByRole("button", { name: "Hide" }).click(); await expect(said(shop)).toHaveText("The review is hidden."); await page.reload(); await expect(page.getByText("Shines in the light")).toHaveCount(0);
 });
 
-test("the home page words, message and banners show at once", async ({ page }) => {
-  await enter(page, "Home page"); await page.getByLabel("Heading under the logo").fill("Diwali in blue"); await page.getByLabel(/^Message at the top/).fill("Free gift box this week"); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(said(page)).toHaveText("The home page is saved.");
-  await page.getByRole("button", { name: "Add banner" }).click(); await expect(said(page)).toHaveText("Enter a title for the banner."); await page.getByLabel("Title").fill("Rings for her"); await page.getByLabel("Picture").setInputFiles("public/brand/logo-original.jpg"); await page.getByLabel("Where it goes").selectOption({ label: "Rings" }); await page.getByRole("button", { name: "Add banner" }).click(); await expect(said(page)).toHaveText("The banner “Rings for her” is saved."); await sound(page);
-  await page.goto("/"); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Diwali in blue"); await expect(page.getByText("Free gift box this week")).toBeVisible(); await sound(page); await page.getByRole("region", { name: "Rings for her" }).getByRole("link", { name: "Shop now" }).click(); await expect(page).toHaveURL(/\/shop\?type=rings/);
-  await enter(page, "Home page"); await page.getByLabel("Show it").click(); await expect(said(page)).toHaveText("“Rings for her” is off."); await page.goto("/"); await expect(page.getByRole("region", { name: "Rings for her" })).toHaveCount(0);
-  await enter(page, "Home page"); page.on("dialog", (d) => d.accept()); await page.getByRole("button", { name: "Delete Rings for her" }).click(); await expect(said(page)).toHaveText("“Rings for her” is deleted."); await page.getByLabel(/^Message at the top/).fill(""); await page.getByRole("button", { name: "Save", exact: true }).click(); await page.goto("/"); await expect(page.locator(".announce")).toHaveCount(0);
+test("the shop opens on its pieces, and a message shows on every page at once", async ({ page }) => {
+  await page.goto("/?utm_source=x"); await expect(page).toHaveURL(/\/shop\?utm_source=x$/); await expect(page.getByRole("heading", { level: 1 })).toHaveText("All pieces"); await page.goto("/help"); await page.getByRole("link", { name: "Kurinji Creations, all pieces" }).click(); await expect(page).toHaveURL(/\/shop$/);
+  await enter(page, "Shop message"); await page.getByLabel(/^Message at the top/).fill("Free gift box this week"); await sound(page); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(said(page)).toHaveText("The message is on every page.");
+  for (const path of ["/", "/help"]) { await page.goto(path); await expect(page.getByText("Free gift box this week")).toBeVisible(); } await sound(page);
+  await enter(page, "Shop message"); await page.getByLabel(/^Message at the top/).fill(""); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(said(page)).toHaveText("No message is shown."); await page.goto("/"); await expect(page.locator(".announce")).toHaveCount(0);
 });
 
 test("an area can have its own delivery charge", async ({ page, request }) => {
