@@ -81,6 +81,13 @@ test("the shop menu opens, closes with Escape and leads to an occasion", async (
   await button.click(); await page.locator("#shop-menu").getByRole("link", { name: "Wedding" }).click(); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wedding pieces"); await expect(page.locator("#shop-menu")).toBeHidden();
 });
 
+test("an empty bag and an empty list still offer pieces, and the bag suggests more", async ({ page }) => {
+  for (const url of ["/bag", "/saved"]) { await page.goto(url); await expect(page.getByRole("region", { name: "You may like" }).locator(".card")).toHaveCount(4); }
+  await page.goto("/piece/lotus-pendant"); await page.getByRole("button", { name: "Add to bag", exact: true }).click(); const more = page.getByRole("region", { name: "Goes well with it" }); await expect(more.getByRole("link")).toHaveCount(3);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
+  const name = (await more.getByRole("link").first().locator("span").nth(1).textContent())!; await more.getByRole("link").first().click(); await expect(page.getByRole("heading", { level: 1 })).toHaveText(name); await expect(page.locator(".drawer")).toBeHidden();
+});
+
 test("a list adds to the bag, and asks first when there is a choice", async ({ page }) => {
   await page.goto("/shop?q=test"); await page.getByRole("button", { name: "Add to bag, Test chain" }).click(); await expect(page.getByRole("heading", { name: "Added to bag" })).toBeVisible(); await page.getByRole("button", { name: "Close bag" }).click();
   await page.getByRole("button", { name: "Add to bag, Test cuff" }).click(); const sheet = page.getByRole("dialog", { name: "Test cuff" }); await expect(sheet).toBeVisible(); await expect(page.getByRole("button", { name: "Add to bag, Test watch" })).toHaveCount(0);
@@ -116,7 +123,10 @@ test("each colour and size has its own price and stock", async ({ page }) => {
 test("a sold-out piece cannot be added, pictures enlarge, and recent looks appear", async ({ page }) => {
   await page.goto("/piece/test-watch"); await expect(page.getByText("Leave your email below")).toBeVisible(); await expect(page.getByRole("button", { name: "Add to bag", exact: true })).toHaveCount(0);
   await page.goto("/piece/lotus-pendant"); await expect(page.getByRole("region", { name: "You looked at" }).getByText("Test watch")).toBeVisible();
-  await page.getByRole("button", { name: /^Enlarge/ }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeVisible(); await page.getByRole("button", { name: "Close enlarged picture" }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeHidden();
+  await page.locator(".gallery-main:not([inert])").click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeVisible(); await page.getByRole("button", { name: "Close enlarged picture" }).click(); await expect(page.getByRole("dialog", { name: "Enlarged picture" })).toBeHidden();
+  // Swiping and the small pictures both move to the next one, and only the one in view can be pressed.
+  const on = (n: number) => expect(page.getByRole("button", { name: `Show picture ${n} of 2` })).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".slides").evaluate((e) => e.scrollTo({ left: e.clientWidth })); await on(2); await expect(page.locator(".gallery-main:not([inert])")).toHaveCount(1); await page.getByRole("button", { name: "Show picture 1 of 2" }).click(); await on(1);
   await expect(page.getByRole("region", { name: "Goes well with" }).locator(".card")).toHaveCount(4);
 });
 

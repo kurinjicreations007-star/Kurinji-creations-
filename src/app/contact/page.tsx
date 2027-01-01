@@ -15,7 +15,7 @@ export default async function ContactPage() {
           {d.phone && <div><dt>Phone</dt><dd><a href={`tel:${d.phone.replace(/[^\d+]/g, "")}`}>{d.phone}</a></dd></div>}
           {d.hours && <div><dt>Hours</dt><dd>{d.hours}</dd></div>}
           <div><dt>Instagram</dt><dd><a href={shop.instagram} target="_blank" rel="noopener noreferrer">kurinji_creations_</a></dd></div>
-        </dl></section>
+        </dl><p><a className="btn" href={whatsappLink("Hello Kurinji Creations, I have a question.")} target="_blank" rel="noopener noreferrer">Ask us on WhatsApp</a></p></section>
       <section id="seller"><h2>Who sells to you</h2><p>{d.name}{d.address && <>, {[d.address.replace(/\s*\n\s*/g, ", "), d.address.includes(d.state) ? "" : d.state].filter(Boolean).join(", ")}</>}{d.gstin && <>. GSTIN {d.gstin}</>}</p></section>
       <section id="complaints"><h2>Complaints</h2>
         <p>Tell us first, with your order number, and we will try to put it right.</p>

@@ -31,7 +31,7 @@ export function Controls({ filters: f, facets, total, children }: { filters: Fil
         </label>
       </div>
       <div id="filters" className={open ? "filters open" : "filters"} role="group" aria-label="Filters">
-        {facets.lists.map((l) => <fieldset key={l.key}><legend>{l.label}</legend>{l.choices.map((c) => tick(c.name, !!f[l.key]?.includes(c.value), () => flip(l.key, c.value), c.count))}</fieldset>)}
+        {facets.lists.map((l) => <fieldset key={l.key} className={l.key === "size" ? "sizes" : undefined}><legend>{l.label}</legend>{l.choices.map((c) => tick(c.name, !!f[l.key]?.includes(c.value), () => flip(l.key, c.value), c.count))}</fieldset>)}
         {(facets.high > facets.low || f.min !== undefined || f.max !== undefined) && <form key={`${f.min}-${f.max}`} onSubmit={price}><fieldset><legend>Price in rupees</legend><div className="price-row"><input name="min" inputMode="numeric" aria-label="Lowest price" placeholder={String(facets.low)} defaultValue={f.min} /><span aria-hidden="true">to</span><input name="max" inputMode="numeric" aria-label="Highest price" placeholder={String(facets.high)} defaultValue={f.max} /><button className="textbtn">Set price</button></div></fieldset></form>}
         {facets.rated && <fieldset><legend>Rating</legend>{[4, 3].map((r) => tick(`${r} stars and up`, f.rating === r, () => go({ ...f, rating: f.rating === r ? undefined : r })))}</fieldset>}
         {(facets.soldOut || facets.offers) && <fieldset><legend>Show only</legend>{facets.soldOut && tick("In stock", f.stock, () => go({ ...f, stock: !f.stock }))}{facets.offers && tick("On offer", f.offer, () => go({ ...f, offer: !f.offer }))}</fieldset>}

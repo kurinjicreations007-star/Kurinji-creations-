@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Qty } from "@/components/qty";
+import { Suggest } from "@/components/suggest";
 import { usePieces } from "@/components/pieces-provider";
 import { rupees } from "@/data/shop";
 import { deliveryWords } from "@/lib/order";
@@ -25,7 +26,7 @@ export function BagView({ selling }: { selling: Selling }) {
   </>;
   // Samples are never sold online, so a bag with one in it goes to WhatsApp.
   const online = selling.orders && !lines.some((l) => l.piece.sample), short = selling.freeAbove !== null ? selling.freeAbove - total : 0;
-  if (!lines.length) return <>{notice}<p className="lead">Your bag is empty.</p><Link className="btn" href="/shop">Shop all pieces</Link>{below}</>;
+  if (!lines.length) return <>{notice}<p className="lead">Your bag is empty.</p><Link className="btn" href="/shop">Shop all pieces</Link>{below}{!later.length && <Suggest />}</>;
   return (
     <>{notice}<div className="two">
       <ul className="lines">{lines.map((l) => (

@@ -61,8 +61,8 @@ export default async function PiecePage({ params }: Props) {
           {(piece.details.length > 0 || piece.facts.length > 0) && <h2>Details</h2>}
           {piece.details.length > 1 ? <ul className="details">{piece.details.map((d) => <li key={d}>{d}</li>)}</ul> : piece.details.map((d) => <p className="details" key={d}>{d}</p>)}
           {piece.facts.length > 0 && <dl className="facts">{piece.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-          <p className="muted">{online ? <>{deliveryWords(selling)} {piece.returnDays ? <Link href="/returns">Return it within {piece.returnDays} {piece.returnDays === 1 ? "day" : "days"}</Link> : <Link href="/returns">This piece cannot be returned</Link>}.</> : "You pay after we confirm your order on WhatsApp. Delivery is charged separately."} <a href={whatsappLink(`Hello Kurinji Creations, I have a question about the ${piece.name}.`)} target="_blank" rel="noopener noreferrer">Ask about this piece</a></p>
-          <Share name={piece.name} />
+          <p className="muted">{online ? <>{deliveryWords(selling)} {piece.returnDays ? <Link href="/returns">Return it within {piece.returnDays} {piece.returnDays === 1 ? "day" : "days"}</Link> : <Link href="/returns">This piece cannot be returned</Link>}.</> : "You pay after we confirm your order on WhatsApp. Delivery is charged separately."}</p>
+          <div className="ask-row"><a className="btn btn-line" href={whatsappLink(`Hello Kurinji Creations, I have a question about the ${piece.name}.`)} target="_blank" rel="noopener noreferrer">Ask us on WhatsApp</a><Share name={piece.name} /></div>
           <SampleNote show={piece.sample} />
         </div>
       </div>

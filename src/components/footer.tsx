@@ -11,7 +11,7 @@ export async function Footer({ stats }: { stats: boolean }) {
       <Strand />
       <div className="wrap foot-grid">
         <Image src="/brand/logo.webp" alt="Kurinji Creations, handcrafted jewellery" width={765} height={870} sizes="15rem" className="foot-logo" />
-        <nav aria-label="Shop by type">
+        <nav className="foot-shop" aria-label="Shop by type">
           <h2>Shop</h2>
           <ul>{typesOf(await getPieces()).map((c) => <li key={c.slug}><Link href={`/shop?type=${c.slug}`}>{c.name}</Link></li>)}</ul>
         </nav>
