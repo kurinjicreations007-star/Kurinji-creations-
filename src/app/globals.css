@@ -34,12 +34,12 @@ main:focus { outline: none; }
 .price { font-weight: 500; font-variant-numeric: lining-nums tabular-nums; color: var(--silver); }
 .error { color: var(--alert); font-size: .925rem; }
 
-/* Polished silver, like the wordmark */
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: .7rem 1.9rem; border: 0; border-radius: 2rem; color: #050d26; font-weight: 600; text-decoration: none; text-align: center;
-  background: linear-gradient(176deg, #fff 0%, #d5dbe8 42%, #aab4c9 58%, #e9edf5 100%); background-size: 100% 220%; transition: background-position .35s; }
-.btn:hover { background-position: 0 60%; }
+/* Bright sapphire, like the petals in the logo. White on it has a contrast of at least 4.7. */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: .7rem 1.9rem; border: 0; border-radius: 2rem; color: #fff; font-weight: 600; text-decoration: none; text-align: center;
+  background: linear-gradient(#4468ee, #3156dd 50%, #2445c4); background-size: 100% 200%; transition: background-position .3s; }
+.btn:hover { background-position: 0 100%; }
 .btn:active { transform: translateY(1px); }
-.btn-line { background: none; color: var(--stone); box-shadow: inset 0 0 0 1px var(--silver); }
+.btn-line { background: none; color: var(--stone); box-shadow: inset 0 0 0 1px var(--lapis); }
 .btn-line:hover { background: var(--sapphire); box-shadow: none; }
 .textbtn { background: none; border: 0; padding: .6rem 0; min-height: 2.75rem; text-decoration: underline; text-decoration-color: var(--lapis); text-decoration-thickness: 1px; text-underline-offset: .3em; }
 
@@ -101,8 +101,8 @@ main:focus { outline: none; }
 .card-pic { border-radius: 1rem; }
 .gallery-main, .slides { border-radius: 1.6rem; } .thumbs button, .hit-pic, .line-pic { border-radius: 1rem; }
 .filter-btn { background: var(--velvet); box-shadow: none; }
-.quick { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .5rem; align-self: flex-start; min-height: 2.75rem; margin-top: auto; padding: 0 .6rem 0 0; border: 0; background: none; font-size: .95rem; text-align: left; } .quick svg { width: 1.25rem; height: 1.25rem; color: var(--lapis); } .quick:hover { text-decoration: underline; text-decoration-color: var(--lapis); text-underline-offset: .3em; }
-.card .price, .card .rating { margin-bottom: .25rem; }
+.quick { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .5rem; align-self: flex-start; min-height: 2.75rem; margin-top: auto; padding: 0 1.15rem 0 .9rem; border: 0; border-radius: 2rem; background: #10266a; color: #fff; font-size: .95rem; transition: background .2s; } .quick svg { width: 1.25rem; height: 1.25rem; color: var(--lapis); } .quick:hover { background: #3156dd; } .quick:hover svg { color: #fff; }
+.card .price, .card .rating { margin-bottom: .6rem; }
 .card-second { opacity: 0; transition: opacity .45s; }
 @media (hover: hover) { .card:hover .card-second { opacity: 1; } }
 .save { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; background: none; color: var(--stone); }
