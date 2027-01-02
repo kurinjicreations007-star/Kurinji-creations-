@@ -25,6 +25,7 @@ export default async function Shop(props: Props) {
     <div className="wrap page shop-page">
       {title === "All pieces" && <JsonLd data={{ "@type": "OnlineStore", name: shop.name, url: shop.url, logo: `${shop.url}/brand/logo.webp`, sameAs: [shop.instagram], contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: `+${shop.whatsapp}`, ...(d.email && { email: d.email }) } }} />}
       <h1>{title}</h1>
+      {title === "All pieces" && <p className="welcome">Handcrafted jewellery for every occasion.</p>}
       <nav className="kinds" aria-label="Type of piece">
         <Link href={link("")} aria-current={!f.type ? "page" : undefined}><span><Image className="kind-logo" src="/brand/emblem.webp" alt="" width={459} height={300} sizes="4rem" loading="eager" /></span>All</Link>
         {types.map((t) => <Link key={t.slug} href={link(t.slug)} aria-current={f.type === t.slug ? "page" : undefined}><span><Image src={pieces.find((p) => p.type.slug === t.slug)!.images[0].src} alt="" fill sizes="5rem" loading="eager" /></span>{t.name}</Link>)}

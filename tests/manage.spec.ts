@@ -110,7 +110,7 @@ test("a buyer reviews a delivered piece, and it is shown once staff approve it",
 });
 
 test("the shop opens on its pieces, and a message shows on every page at once", async ({ page }) => {
-  await page.goto("/?utm_source=x"); await expect(page).toHaveURL(/\/shop\?utm_source=x$/); await expect(page.getByRole("heading", { level: 1 })).toHaveText("All pieces"); await page.goto("/help"); await page.getByRole("link", { name: "Kurinji Creations, all pieces" }).click(); await expect(page).toHaveURL(/\/shop$/);
+  await page.goto("/?utm_source=x"); await expect(page).toHaveURL(/\/shop\?utm_source=x$/); await expect(page.getByRole("heading", { level: 1 })).toHaveText("All pieces"); await expect(page.locator(".welcome")).toBeVisible(); await page.goto("/shop?type=rings"); await expect(page.locator(".welcome")).toHaveCount(0); await page.goto("/help"); await page.getByRole("link", { name: "Kurinji Creations, all pieces" }).click(); await expect(page).toHaveURL(/\/shop$/);
   await enter(page, "Shop message"); await page.getByLabel(/^Message at the top/).fill("Free gift box this week"); await sound(page); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(said(page)).toHaveText("The message is on every page.");
   for (const path of ["/", "/help"]) { await page.goto(path); await expect(page.getByText("Free gift box this week")).toBeVisible(); } await sound(page);
   await enter(page, "Shop message"); await page.getByLabel(/^Message at the top/).fill(""); await page.getByRole("button", { name: "Save", exact: true }).click(); await expect(said(page)).toHaveText("No message is shown."); await page.goto("/"); await expect(page.locator(".announce")).toHaveCount(0);
