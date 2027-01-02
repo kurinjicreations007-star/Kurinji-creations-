@@ -23,7 +23,7 @@ The admin runs in the browser and talks to Supabase directly with the person's o
 ## An order, start to end
 
 1. `/api/quote` shows the price of the bag. `/api/order` works it out again and refuses if it differs from what the customer saw.
-2. Cash on delivery: the order is confirmed. Online: a Razorpay payment opens, and `/api/pay/verify` or `/api/pay/webhook` confirms it.
+2. Cash on delivery: the order is confirmed. UPI QR code: the customer pays the shop's own UPI ID and enters the payment number (`/api/pay/upi`), and the order waits until staff find the money and press "The money is here" (`confirm_upi`). Online: a Razorpay payment opens, and `/api/pay/verify` or `/api/pay/webhook` confirms it.
 3. Staff pack it, then book Shiprocket or enter a courier. The invoice number is given when it is sent.
 4. Delivery is recorded by staff or by the courier's webhook. Cash is counted as paid then.
 5. Returns are asked for in the account, decided by staff, and refunded by a person. Nothing refunds by itself.

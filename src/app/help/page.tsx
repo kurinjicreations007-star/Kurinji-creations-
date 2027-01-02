@@ -12,7 +12,7 @@ export default async function Help() {
     <div className="wrap page prose">
       <h1>Ordering, sizes and care</h1>
       <section id="ordering"><h2>Ordering and payment</h2>
-        {s.orders ? <><p>Add pieces to your bag, enter your address and see the full price before you order. {s.online ? `Pay online by UPI, card or net banking through Razorpay${s.cod ? ", or in cash when the parcel arrives" : ""}.` : "Pay in cash when the parcel arrives."} {s.online && "Card and UPI details go only to Razorpay, never to us."}</p>
+        {s.orders ? <><p>Add pieces to your bag, enter your address and see the full price before you order. {[s.online && "Pay online by UPI, card or net banking through Razorpay.", s.upi && "Pay our UPI ID by QR code and enter the payment number. We confirm your order once we have found the money.", s.cod && "Pay in cash when the parcel arrives."].filter(Boolean).join(" ")} {s.online && "Card and UPI details go only to Razorpay, never to us."}</p>
           <p>Keep the link to your order page. It shows when your order is packed and sent.</p></>
           : <p>Add pieces to your bag and enter your address. The site writes an order message and opens WhatsApp, where you press send. We reply to confirm the pieces, the delivery charge and how to pay. Nothing is charged on this site.</p>}</section>
       <section id="returns"><h2>Delivery and returns</h2>

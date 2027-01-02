@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { rupees } from "@/data/shop";
+import { Qr } from "@/components/qr";
 import { gstinOk } from "@/lib/invoice";
 import { states } from "@/lib/order";
+import { upiLink, upiOk, type Upi } from "@/lib/upi";
 import { db, explain, must, refreshShop } from "./db";
 
 export type Keys = { orders: boolean; online: boolean; email: boolean; whatsapp: boolean; courier: boolean; daily: boolean };
@@ -15,11 +17,11 @@ const show = (p?: number | null) => (p == null ? "" : String(p / 100));
 export const amount = (v: FormDataEntryValue | null, name: string) => { const s = String(v ?? "").replace(/[,\s₹]/g, ""); if (!s) return null; if (!/^\d{1,7}$/.test(s)) throw { code: "P0001", message: `${name}: enter whole rupees, for example 60.` }; return Number(s) * 100; };
 
 export function Settings({ keys }: { keys: Keys }) {
-  const [ship, setShip] = useState<Ship>(), [cod, setCod] = useState<Cod>(), [biz, setBiz] = useState<Business>(), [pins, setPins] = useState<Pin[]>([]), [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
+  const [ship, setShip] = useState<Ship>(), [cod, setCod] = useState<Cod>(), [upi, setUpi] = useState<Upi>(), [biz, setBiz] = useState<Business>(), [pins, setPins] = useState<Pin[]>([]), [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
   const read = async () => {
-    const [s, p] = await Promise.all([db.from("store_settings").select("key,value").in("key", ["shipping", "cod", "business"]), db.from("serviceable_pincodes").select("*").order("prefix")]);
+    const [s, p] = await Promise.all([db.from("store_settings").select("key,value").in("key", ["shipping", "cod", "upi", "business"]), db.from("serviceable_pincodes").select("*").order("prefix")]);
     if (s.error ?? p.error) throw s.error ?? p.error;
-    setShip(s.data!.find((r) => r.key === "shipping")?.value); setCod(s.data!.find((r) => r.key === "cod")?.value); setBiz(s.data!.find((r) => r.key === "business")?.value); setPins(p.data as Pin[]);
+    setShip(s.data!.find((r) => r.key === "shipping")?.value); setCod(s.data!.find((r) => r.key === "cod")?.value); setUpi(s.data!.find((r) => r.key === "upi")?.value); setBiz(s.data!.find((r) => r.key === "business")?.value); setPins(p.data as Pin[]);
   };
   useEffect(() => { read().catch((e) => setMsg({ text: explain(e), bad: true })); }, []);
   const run = async (job: () => Promise<string>) => { try { const text = await job(); await read(); setMsg({ text: (await refreshShop()) ? text : `${text} The shop will show it within five minutes.` }); } catch (e) { setMsg({ text: explain(e as Error), bad: true }); } };
@@ -30,7 +32,10 @@ export function Settings({ keys }: { keys: Keys }) {
       const s = { ...ship, standard_paise: amount(f.get("standard"), "Delivery charge") ?? 0, free_above_paise: amount(f.get("free"), "Free delivery"), express_paise: amount(f.get("express"), "Express delivery") };
       const c = { ...cod, enabled: f.get("cod") === "on", fee_paise: amount(f.get("fee"), "Cash on delivery fee") ?? 0, max_order_paise: amount(f.get("max"), "Largest order") ?? 0 };
       if (c.enabled && !c.max_order_paise) throw { code: "P0001", message: "Enter the largest order you accept with cash on delivery." };
-      await write("shipping", s); await write("cod", c); return "Saved.";
+      const u = { enabled: f.get("upi") === "on", id: String(f.get("upiid") ?? "").trim(), name: String(f.get("upiname") ?? "").trim() };
+      if (u.id && !upiOk(u.id)) throw { code: "P0001", message: "That is not a UPI ID. It looks like name@bank, without spaces." };
+      if (u.enabled && (!u.id || u.name.length < 2)) throw { code: "P0001", message: "Enter your UPI ID and the name on that account." };
+      await write("shipping", s); await write("cod", c); if (upi) await write("upi", u); return u.enabled && u.id !== upi?.id ? "Saved. Now scan the code below to check that it is your account." : "Saved.";
     });
   };
   const saveBiz = (e: FormEvent<HTMLFormElement>) => {
@@ -65,6 +70,12 @@ export function Settings({ keys }: { keys: Keys }) {
         <fieldset className="adm-group"><legend>Cash on delivery</legend>
           <label className="adm-check"><input type="checkbox" name="cod" defaultChecked={cod.enabled} />Accept cash on delivery</label>
           <div className="fields">{field("fee", "Extra fee in rupees", show(cod.fee_paise))}{field("max", "Largest order in rupees", show(cod.max_order_paise), "Bigger orders must be paid online.")}</div></fieldset>
+        {upi && <fieldset className="adm-group"><legend>UPI QR code</legend>
+          <p className="muted">Customers pay straight into your account and enter the payment number. You look for the money and confirm each order under Orders.</p>
+          <label className="adm-check"><input type="checkbox" name="upi" defaultChecked={upi.enabled} />Accept payment by UPI QR code</label>
+          <div className="fields"><div className="field"><label htmlFor="upiid">Your UPI ID</label><input id="upiid" name="upiid" maxLength={320} autoCapitalize="none" autoComplete="off" spellCheck={false} defaultValue={upi.id} aria-describedby="upiid-n" /><p className="muted" id="upiid-n">For example name@okaxis. Customers see it when they pay.</p></div>
+            <div className="field"><label htmlFor="upiname">Name on that account</label><input id="upiname" name="upiname" maxLength={80} autoComplete="off" defaultValue={upi.name} /></div></div>
+          {upiOk(upi.id) && <div className="upi-check"><Qr text={upiLink(upi)} label={`QR code for ${upi.id}`} /><p>Scan this with a phone. Your own name must appear. If another name appears, the UPI ID is wrong and the money would go to someone else.</p></div>}</fieldset>}
         <div className="adm-save"><button className="btn">Save</button></div>
       </form>}
       {biz && <form className="adm-form stack" onSubmit={saveBiz} noValidate>

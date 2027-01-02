@@ -16,13 +16,13 @@ import { emptyBag, rememberOrder, setCoupon, setPin, useStore } from "@/lib/stor
 const blank: Delivery = { name: "", phone: "", email: "", address: "", city: "", state: "Tamil Nadu", pin: "", note: "" };
 const order: (keyof Delivery)[] = ["name", "phone", "email", "address", "city", "pin", "state"];
 const money = (paise: number) => rupees(paise / 100);
-type Placed = { id: string; token: string; number: number; placed: boolean; mine: boolean; total: number; pay: PayDetails };
+type Placed = { id: string; token: string; number: number; placed: boolean; mine: boolean; total: number; upi?: boolean; pay: PayDetails };
 
 export function CheckoutForm({ selling }: { selling: Selling }) {
   const { ready, lines, total, pin, coupon } = useStore();
   const [typed, setTyped] = useState<Partial<Delivery>>({}), [errors, setErrors] = useState<ReturnType<typeof check>>({}), [sent, setSent] = useState<{ ref: string; url: string }>(), [done, setDone] = useState(false);
   const [quote, setQuote] = useState<Quote>(), [quoted, setQuoted] = useState(""), [again, setAgain] = useState(0), [problem, setProblem] = useState(""), [busy, setBusy] = useState(""), [code, setCode] = useState("");
-  const [method, setMethod] = useState<"razorpay" | "cod">(selling.online ? "razorpay" : "cod"), [delivery, setDelivery] = useState<"standard" | "express">("standard"), [chat, setChat] = useState(false), [news, setNews] = useState(false);
+  const [method, setMethod] = useState<"razorpay" | "upi" | "cod">(selling.online ? "razorpay" : selling.upi ? "upi" : "cod"), [delivery, setDelivery] = useState<"standard" | "express">("standard"), [chat, setChat] = useState(false), [news, setNews] = useState(false);
   const attempt = useRef<{ body: string; key: string }>(undefined);
   const [who, setWho] = useState<Customer>(), [chosen, setChosen] = useState(""), [keep, setKeep] = useState(true);
   const from = who?.addresses.find((a) => a.id === chosen);
@@ -44,7 +44,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     return () => { old = true; clearTimeout(t); };
   }, [ask, again, coupon]);
   useEffect(() => { if (/^\d{6}$/.test(d.pin)) setPin(d.pin); }, [d.pin]);
-  useEffect(() => { if (!quote) return; if (!quote.express_available) setDelivery("standard"); if (!quote.cod_available && selling.online) setMethod("razorpay"); }, [quote, selling.online]);
+  useEffect(() => { if (!quote) return; if (!quote.express_available) setDelivery("standard"); if (!quote.cod_available && (selling.online || selling.upi)) setMethod((m) => (m === "cod" ? (selling.online ? "razorpay" : "upi") : m)); }, [quote, selling.online, selling.upi]);
 
   if (busy === "done") return <p className="lead" role="status">Opening your order…</p>;
   if (done) return <><p className="lead">Thank you. We will reply on WhatsApp to confirm your order{sent && ` ${sent.ref}`}.</p><Link className="btn" href="/shop">Keep looking</Link></>;
@@ -76,7 +76,8 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     if (o.mine && newAddress && keep) void saveAddress(d).catch(() => undefined);
     let state = "paid";
     // Whatever happens in the payment window, the order exists and its page can open the payment again.
-    if (!o.placed) { setBusy("Waiting for your payment…"); state = await pay(o.id, o.token, o.pay).catch(() => "closed"); }
+    if (o.upi) state = "upi"; // paid on the order page, and confirmed by us later
+    else if (!o.placed) { setBusy("Waiting for your payment…"); state = await pay(o.id, o.token, o.pay).catch(() => "closed"); }
     setBusy("done"); if (state !== "closed") emptyBag();
     if (state === "paid") { track("purchase", things(), { value: o.total / 100, order: o.number }); await settle(); }
     // A fresh page load, so nothing that counts visits comes along to the private order page.
@@ -93,7 +94,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
     setSent({ ref, url }); countVisit("whatsapp"); track("whatsapp", things()); window.open(url, "_blank", "noopener,noreferrer"); window.scrollTo(0, 0);
   };
   const radio = (name: string, on: boolean, pick: () => void, title: string, note: string, off = false) => <label className={off ? "pick off" : "pick"}><input type="radio" name={name} checked={on} disabled={off} onChange={pick} /><span>{title}<span className="muted">{note}</span></span></label>;
-  const problems = quote?.problems ?? [], payable = method === "cod" ? quote?.cod_available : selling.online;
+  const problems = quote?.problems ?? [], payable = method === "cod" ? quote?.cod_available : method === "upi" ? selling.upi : selling.online;
 
   return (
     <form className="two" onSubmit={submit} noValidate>
@@ -114,6 +115,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
           </fieldset>}
           <fieldset className="picks"><legend>Payment</legend>
             {selling.online && radio("method", method === "razorpay", () => setMethod("razorpay"), "Pay online", "UPI, cards, net banking and wallets, through Razorpay")}
+            {selling.upi && radio("method", method === "upi", () => setMethod("upi"), "UPI QR code", "Scan or copy our UPI ID in Google Pay, PhonePe, Paytm or any UPI app")}
             {selling.cod && radio("method", method === "cod", () => setMethod("cod"), "Cash on delivery", quote && !quote.cod_available ? "Not available for this order or PIN code" : quote?.cod_fee_setting_paise ? `${money(quote.cod_fee_setting_paise)} extra` : "Pay when the parcel arrives", !!quote && !quote.cod_available)}
           </fieldset>
         </>}
@@ -142,7 +144,7 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
             {problems.map((p) => <p key={p.message} className="error" role="alert">{p.message} {p.code !== "pincode" && <Link href="/bag">Change your bag</Link>}</p>)}
             {problem && <p className="error" role="alert">{problem.replace(/^Prices: /, "")} {problem.startsWith("Prices: ") && <button type="button" className="textbtn" onClick={() => setAgain(again + 1)}>Try again</button>}</p>}
             {method === "cod" && quote && <p className="pay-total" data-total={money(quote.total_paise)} aria-hidden="true" />}
-            <button className="btn" type="submit" disabled={!!busy || !fresh || !payable || problems.length > 0}>{busy || (!quote ? "Working out your total…" : method === "cod" ? "Place order" : `Pay ${money(quote.total_paise)}`)}</button>
+            <button className="btn" type="submit" disabled={!!busy || !fresh || !payable || problems.length > 0}>{busy || (!quote ? "Working out your total…" : method === "cod" ? "Place order" : method === "upi" ? `Continue to pay ${money(quote.total_paise)}` : `Pay ${money(quote.total_paise)}`)}</button>
           </div>
           <p className="muted">We use your details to deliver this order{selling.email && " and to write to you about it"}. See our <Link href="/privacy">privacy page</Link>, <Link href="/terms">terms</Link> and <Link href="/returns">returns</Link>.</p>
           <button type="button" className="textbtn" onClick={() => setChat(true)}>Order on WhatsApp instead</button>

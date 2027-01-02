@@ -9,7 +9,7 @@ import { useWork } from "./use-work";
 type Day = { day: string; sales: number; orders: number };
 type Report = {
   days: Day[]; before: { sales: number; orders: number }; refunded: number; visits: Partial<Record<"visit" | "bag" | "checkout" | "whatsapp", number>>; unpaid: number;
-  top: { name: string; pieces: number; sales: number }[]; low: { name: string; choice: string | null; left: number }[]; low_count: number; todo: { pack: number; returns: number; refunds: number; reviews: number; questions: number };
+  top: { name: string; pieces: number; sales: number }[]; low: { name: string; choice: string | null; left: number }[]; low_count: number; todo: { upi?: number; pack: number; returns: number; refunds: number; reviews: number; questions: number };
 };
 const ranges = { 7: "7 days", 30: "30 days", 90: "90 days" } as const, money = (p: number) => rupees(Math.round(p / 100));
 const date = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -20,7 +20,7 @@ export function Overview({ go }: { go: (t: Tab) => void }) {
   const [range, setRange] = useState<7 | 30 | 90>(30);
   const load = useCallback(async () => { const { data, error } = await db.rpc("shop_report", { p_days: range }); if (error) throw error; return data as Report; }, [range]), { data: r, msg } = useWork(load);
   const sales = r?.days.reduce((n, d) => n + d.sales, 0) ?? 0, orders = r?.days.reduce((n, d) => n + d.orders, 0) ?? 0, v = r?.visits ?? {};
-  const todo: [number, string, Tab][] = r ? [[r.todo.pack, count(r.todo.pack, "order to pack or send", "orders to pack or send"), "Orders"], [r.todo.returns, count(r.todo.returns, "return to answer", "returns to answer"), "Orders"], [r.todo.refunds, count(r.todo.refunds, "refund to send", "refunds to send"), "Orders"], [r.todo.reviews, count(r.todo.reviews, "review to read", "reviews to read"), "Reviews"], [r.todo.questions, count(r.todo.questions, "question to answer", "questions to answer"), "Reviews"], [r.low_count, count(r.low_count, "piece low in stock", "pieces low in stock"), "Stock"]] : [];
+  const todo: [number, string, Tab][] = r ? [[r.todo.upi ?? 0, count(r.todo.upi ?? 0, "UPI payment to check", "UPI payments to check"), "Orders"], [r.todo.pack, count(r.todo.pack, "order to pack or send", "orders to pack or send"), "Orders"], [r.todo.returns, count(r.todo.returns, "return to answer", "returns to answer"), "Orders"], [r.todo.refunds, count(r.todo.refunds, "refund to send", "refunds to send"), "Orders"], [r.todo.reviews, count(r.todo.reviews, "review to read", "reviews to read"), "Reviews"], [r.todo.questions, count(r.todo.questions, "question to answer", "questions to answer"), "Reviews"], [r.low_count, count(r.low_count, "piece low in stock", "pieces low in stock"), "Stock"]] : [];
   const waiting = todo.filter(([n]) => n > 0), steps: [string, number][] = [["Visited the shop", v.visit ?? 0], ["Added to the bag", v.bag ?? 0], ["Opened checkout", v.checkout ?? 0], ["Wrote an order on WhatsApp", v.whatsapp ?? 0], ["Ordered on the site", orders]], most = Math.max(1, ...steps.map(([, n]) => n));
   return (
     <>

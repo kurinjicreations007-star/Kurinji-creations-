@@ -98,7 +98,7 @@ export function sameSecret(given: string | null, secret: string | undefined) {
 export type OrderRow = {
   id: string; order_number: number; access_token: string; created_at: string; status: string; payment_status: string; payment_method: string; customer_name: string; phone: string; email: string | null; address: string; customer_note: string | null;
   subtotal_paise: number; discount_paise: number; coupon_code: string | null; shipping_paise: number; cod_fee_paise: number; total_paise: number;
-  delivery_option: string; estimate_min: string | null; estimate_max: string | null; stock_held: boolean; hold_expires_at: string | null; razorpay_order_id: string | null;
+  delivery_option: string; estimate_min: string | null; estimate_max: string | null; stock_held: boolean; hold_expires_at: string | null; razorpay_order_id: string | null; upi_ref: string | null; upi_refused: boolean;
 };
 /** An order opens only with its private link: both the id and the token must match. */
 export async function openOrder(id: unknown, token: unknown) {

@@ -153,3 +153,42 @@ test("the owner sets delivery, PIN codes and coupons, and the shop follows", asy
   await page.getByLabel("Code", { exact: true }).fill("diwali50"); await page.getByLabel("Kind of discount").selectOption("fixed"); await page.getByLabel("Rupees off").last().fill("50"); await page.getByRole("button", { name: "Add coupon" }).click(); await expect(said).toHaveText("DIWALI50 works now.");
   await addChain(page); await page.goto("/checkout"); await fill(page, "9123456789", "110001"); await page.getByLabel("Coupon code").fill("DIWALI50"); await page.getByRole("button", { name: "Apply" }).click(); await expect(page.getByRole("button", { name: "Pay ₹925" })).toBeEnabled();
 });
+
+test("paying by UPI QR code: nothing counts as paid until the owner finds the money", async ({ page, browser, request }) => {
+  const save = page.getByRole("button", { name: "Save", exact: true }), said = page.locator(".adm-msg");
+  // A wrong UPI ID would send money to a stranger, so it is checked and shown as a code to try.
+  expect((await order(request, { items: [{ product_id: await idOf(request, "test-chain"), quantity: 1 }], payment_method: "upi", expected: 97500 })).status()).toBe(409);
+  await signIn(page, "Delivery and payment"); await page.getByLabel("Accept payment by UPI QR code").check(); await save.click(); await expect(said).toContainText("Enter your UPI ID");
+  await page.getByLabel("Your UPI ID").fill("not an id"); await save.click(); await expect(said).toContainText("That is not a UPI ID"); await page.getByLabel("Your UPI ID").fill("kurinji@okaxis"); await page.getByLabel("Name on that account").fill("Kurinji Test"); await save.click(); await expect(said).toContainText("Now scan the code");
+  await expect(page.getByRole("img", { name: "QR code for kurinji@okaxis" })).toBeVisible(); await accessible(page); await fits(page);
+
+  const buyer = await (await browser.newContext({ baseURL: "http://localhost:3000", viewport: { width: 390, height: 844 }, reducedMotion: "reduce", extraHTTPHeaders: { "x-forwarded-for": "10.9.0.1" } })).newPage(), before = await stock(request, "test-chain");
+  const buy = async () => { await addChain(buyer); await buyer.goto("/checkout"); await fill(buyer); await buyer.getByRole("radio", { name: /^UPI QR code/ }).check(); await buyer.getByRole("button", { name: /^Continue to pay ₹/ }).click(); await expect(buyer.getByRole("heading", { level: 1 })).toHaveText(/^Order \d+$/); return (await buyer.getByRole("heading", { level: 1 }).textContent())!.slice(6); };
+  const first = await buy(), row = async (n: string) => (await get(request, `store_orders?order_number=eq.${n}&select=id,access_token,status,payment_status,stock_held,hold_expires_at,upi_ref,total_paise`))[0], o = await row(first), total = `₹${(o.total_paise / 100).toLocaleString("en-IN")}`;
+  await expect(buyer.getByRole("img", { name: `QR code to pay ${total} to Kurinji Test` })).toBeVisible(); expect(await buyer.getByRole("link", { name: "Open my UPI app" }).getAttribute("href")).toBe(`upi://pay?pa=kurinji@okaxis&pn=Kurinji%20Test&am=${(o.total_paise / 100).toFixed(2)}&cu=INR&tn=Order%20${first}`);
+  await accessible(buyer); await fits(buyer); expect(await stock(request, "test-chain")).toBe(before - 1);
+  const number = buyer.getByLabel("12-digit number of your payment"); await number.fill("T2312"); await buyer.getByRole("button", { name: "I have paid", exact: true }).click(); await expect(buyer.getByText("Enter all 12 digits.")).toBeVisible();
+  await number.fill("4012 3456 7890"); await buyer.getByRole("button", { name: "I have paid", exact: true }).click(); await expect(buyer.getByText("We are checking your payment.")).toBeVisible(); await accessible(buyer); await fits(buyer);
+  // Saying so does not make it paid, the order no longer runs out, and it cannot be let go by the customer.
+  expect(await row(first)).toMatchObject({ status: "new", payment_status: "pending", stock_held: true, hold_expires_at: null, upi_ref: "401234567890" });
+  expect((await request.post("/api/pay/release", { data: { id: o.id, token: o.access_token } })).status()).toBe(409);
+  for (const fn of ["confirm_upi", "refuse_upi", "give_upi_ref"]) expect((await request.post(`${db}/rest/v1/rpc/${fn}`, { headers: { apikey: process.env.NEXT_PUBLIC_SHOP_DB_KEY ?? "" }, data: { p_order: o.id, ...(fn === "give_upi_ref" && { p_ref: "401234567890" }) } })).ok(), fn).toBe(false);
+
+  const second = await buy(), p = await row(second), give = (reference: string) => request.post("/api/pay/upi", { headers: { "x-forwarded-for": "10.9.0.2" }, data: { id: p.id, token: p.access_token, reference } });
+  expect((await (await give("401234567890")).json()).error).toContain("already used"); expect((await request.post("/api/pay/upi", { data: { id: p.id, token: key(), reference: "401234567891" } })).status()).toBe(404);
+  // The time to pay ran out, but the customer had paid: the number still counts.
+  await patch(request, `store_orders?id=eq.${p.id}`, { hold_expires_at: new Date(Date.now() - 1000).toISOString() }); await buyer.reload(); await expect(buyer.getByText("cancelled because it was not paid")).toBeVisible(); expect(await stock(request, "test-chain")).toBe(before - 1); await accessible(buyer);
+  await buyer.getByText("I have paid for it").click(); await number.fill("401234567891"); await buyer.getByRole("button", { name: "Check my payment" }).click(); await expect(buyer.getByText("We are checking your payment.")).toBeVisible();
+
+  page.on("dialog", (d) => d.accept()); await page.getByRole("button", { name: "Admin screens" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: "Orders" }).click();
+  await page.getByRole("button", { name: "UPI to check (2)" }).click(); const one = page.getByRole("listitem", { name: `Order ${first}` }), two = page.getByRole("listitem", { name: `Order ${second}` });
+  await expect(one).toContainText("do not pack yet"); await expect(one.getByRole("button", { name: "Mark as packed" })).toHaveCount(0); await accessible(page); await fits(page);
+  await one.getByRole("button", { name: "The money is here" }).click(); await expect(said).toHaveText(`Order ${first} is paid. Pack it next.`); expect(await row(first)).toMatchObject({ status: "confirmed", payment_status: "paid", stock_held: true });
+  await two.getByRole("button", { name: "I cannot find it" }).click(); await expect(said).toContainText(`Order ${second} is cancelled.`); expect(await row(second)).toMatchObject({ status: "cancelled", payment_status: "cancelled", upi_ref: null });
+  await buyer.reload(); await expect(buyer.getByText("We could not find your payment")).toBeVisible(); await number.fill("401234567892"); await buyer.getByRole("button", { name: "Check my payment" }).click(); await expect(buyer.getByText("We are checking your payment.")).toBeVisible();
+  await page.reload(); await page.getByRole("button", { name: "Admin screens" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: "Orders" }).click(); await two.getByRole("button", { name: "The money is here" }).click(); await expect(said).toHaveText(`Order ${second} is paid. Pack it next.`);
+  expect(await row(second)).toMatchObject({ status: "confirmed", payment_status: "paid", stock_held: true }); expect(await stock(request, "test-chain")).toBe(before - 2); await buyer.reload(); await expect(buyer.getByText("Thank you, Test Person.")).toBeVisible();
+  // Cancelling a paid one leaves a refund that is sent by hand.
+  await page.getByRole("button", { name: /^All/ }).click(); await two.getByRole("button", { name: `Cancel order ${second}` }).click(); await expect(two).toContainText("Refund due"); await two.getByLabel("Reference of your UPI or bank transfer").fill("501234567890"); await two.getByRole("button", { name: "I have sent the refund" }).click(); await expect(two).toContainText("Refunded");
+  await page.getByRole("button", { name: "Admin screens" }).click(); await page.getByRole("navigation", { name: "Manage" }).getByRole("button", { name: "Delivery and payment" }).click(); await page.getByLabel("Accept payment by UPI QR code").uncheck(); await save.click(); await expect(said).toHaveText("Saved."); await buyer.context().close();
+});

@@ -22,6 +22,7 @@ Stand-ins cannot prove that the real services agree. Do each of these once with 
 - [ ] Order by WhatsApp from a phone. The message arrives with the right pieces and prices.
 - [ ] Shop health says Good for the secret key and the daily clean-up.
 - [ ] Cash on delivery: order, pack, send, deliver, cancel a second one.
+- [ ] UPI QR code: scan it from a second phone, see your own name, pay a small order, enter the number, confirm it under Orders. Try the "Open my UPI app" button on an Android phone and an iPhone.
 - [ ] Razorpay in test mode: pay, fail, close the window, refund. Then one small real payment and its refund.
 - [ ] Afterwards, Shop health lists nothing starting with "Blocked". If it does, add that address to `src/lib/csp.ts`.
 - [ ] An email arrives in Gmail and not in spam, and its link opens the order.

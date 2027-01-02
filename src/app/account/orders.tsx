@@ -11,7 +11,7 @@ import { itemWords } from "@/lib/order";
 import { addToBag, forgetOrder, useStore } from "@/lib/store";
 
 type Item = { id: string; product_id: string | null; variant_id: string | null; name: string; choice: string | null; image: string | null; quantity: number; status: string; can_review: boolean; return_until: string | null; return: { kind: string; status: string; note: string | null } | null };
-type Order = { id: string; number: number; token: string; created: string; status: string; payment: string; held: boolean; method: string; total_paise: number; invoice: boolean; parcels: { courier: string; tracking: string; url: string | null; status: string }[]; items: Item[] };
+type Order = { id: string; number: number; token: string; created: string; status: string; payment: string; held: boolean; checking?: boolean; method: string; total_paise: number; invoice: boolean; parcels: { courier: string; tracking: string; url: string | null; status: string }[]; items: Item[] };
 const words: Record<string, string> = { new: "Placed", confirmed: "Being packed", processing: "Being packed", packed: "Packed", shipped: "On its way", delivered: "Delivered", cancelled: "Cancelled", returned: "Returned" };
 const reasons = ["It is damaged or not working", "It is not what I ordered", "The size or fit is wrong", "I changed my mind", "Another reason"];
 const day = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
@@ -57,7 +57,7 @@ export function Orders({ db }: { db: SupabaseClient }) {
       {!orders ? !msg && <p className="muted">Loading your orders…</p> : !orders.length ? <><p className="lead">Orders you place while signed in appear here.</p><Link className="btn" href="/shop">Shop all pieces</Link></> : (
         <ul className="acc-orders">{orders.map((o) => { const unpaid = ["pending", "failed"].includes(o.payment) && o.held; return (
           <li key={o.id} aria-label={`Order ${o.number}`}>
-            <div className="acc-head"><h2>Order {o.number}</h2><p>{unpaid ? "Not paid yet" : words[o.status] ?? o.status}, {rupees(o.total_paise / 100)}</p><p className="muted">{day(o.created)}</p></div>
+            <div className="acc-head"><h2>Order {o.number}</h2><p>{o.checking ? "We are checking your payment" : unpaid ? "Not paid yet" : words[o.status] ?? o.status}, {rupees(o.total_paise / 100)}</p><p className="muted">{day(o.created)}</p></div>
             <ul className="lines">{o.items.map((i) => (
               <li key={i.id}>
                 <span className="line-pic">{i.image && <Image src={i.image} alt="" fill sizes="5rem" />}</span>

@@ -12,19 +12,21 @@ type Note = { id: string; body: string; author: string; created_at: string };
 type Booking = { awb: string | null; label_url: string | null; error: string | null };
 type Told = { kind: string; channel: string; status: string; error: string | null };
 export type Order = {
-  id: string; order_number: number; access_token: string; created_at: string; customer_name: string; phone: string; email: string | null; address: string | null; customer_note: string | null; status: string; payment_status: string; payment_method: string; razorpay_payment_id: string | null; total_paise: number;
+  id: string; order_number: number; access_token: string; created_at: string; customer_name: string; phone: string; email: string | null; address: string | null; customer_note: string | null; status: string; payment_status: string; payment_method: string; razorpay_payment_id: string | null; upi_ref: string | null; total_paise: number;
   store_order_items: Item[]; shipments: { id: string; courier: string; tracking_number: string; status: string; news: string | null }[]; courier_bookings: Booking | null; outgoing_messages: Told[]; refunds: Refund[]; invoices: { number: string } | null; order_notes: Note[];
 };
-const columns = "id,order_number,access_token,created_at,customer_name,phone,email,address,customer_note,status,payment_status,payment_method,razorpay_payment_id,total_paise,store_order_items(id,name,variant_title,quantity,status,products(weight_grams),return_requests(id,kind,reason,details,status,staff_note)),shipments(id,courier,tracking_number,status,news),courier_bookings(awb,label_url,error),outgoing_messages(kind,channel,status,error),refunds(id,amount_paise,reason,status,error),invoices(number),order_notes(id,body,author,created_at)";
+const columns = "id,order_number,access_token,created_at,customer_name,phone,email,address,customer_note,status,payment_status,payment_method,razorpay_payment_id,upi_ref,total_paise,store_order_items(id,name,variant_title,quantity,status,products(weight_grams),return_requests(id,kind,reason,details,status,staff_note)),shipments(id,courier,tracking_number,status,news),courier_bookings(awb,label_url,error),outgoing_messages(kind,channel,status,error),refunds(id,amount_paise,reason,status,error),invoices(number),order_notes(id,body,author,created_at)";
 const money = (p: number) => rupees(p / 100), unpaid = (o: Order) => ["pending", "failed"].includes(o.payment_status) && o.status === "new";
+/** Paid to our own UPI ID, or so the customer says. Until staff find the money, it is not paid. */
+const open = (o: Order) => o.payment_method === "upi" && ["pending", "failed", "cancelled"].includes(o.payment_status), checking = (o: Order) => open(o) && !!o.upi_ref;
 const due = (o: Order) => o.refunds.filter((r) => r.status !== "processed");
 const returning = (o: Order) => o.store_order_items.filter((i) => i.return_requests && ["requested", "approved", "received"].includes(i.return_requests.status));
 const views = {
-  "To do": (o: Order) => (!unpaid(o) && ["new", "confirmed", "processing", "packed"].includes(o.status)) || due(o).length > 0 || returning(o).some((i) => i.return_requests!.status !== "approved"),
-  "On the way": (o: Order) => o.status === "shipped", Returns: (o: Order) => returning(o).length > 0, "Not paid": unpaid, All: () => true,
+  "To do": (o: Order) => checking(o) || (!unpaid(o) && ["new", "confirmed", "processing", "packed"].includes(o.status)) || due(o).length > 0 || returning(o).some((i) => i.return_requests!.status !== "approved"),
+  "On the way": (o: Order) => o.status === "shipped", Returns: (o: Order) => returning(o).length > 0, "UPI to check": checking, "Not paid": (o: Order) => unpaid(o) && !checking(o), All: () => true,
 };
 const said: Record<string, string> = { new: "New", confirmed: "To pack", processing: "To pack", packed: "Packed, to send", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled", returned: "Returned" };
-const paidText = (o: Order) => (o.payment_status === "cod_due" ? `Collect ${money(o.total_paise)} on delivery` : unpaid(o) ? "Not paid yet, do not pack" : o.payment_status === "paid" ? "Paid" : o.payment_status === "refunded" ? "Refunded" : o.payment_status === "partially_refunded" ? "Partly refunded" : "Nothing to pay");
+const paidText = (o: Order) => (checking(o) ? "Says it is paid by UPI, do not pack yet" : o.payment_status === "cod_due" ? `Collect ${money(o.total_paise)} on delivery` : unpaid(o) ? "Not paid yet, do not pack" : o.payment_status === "paid" ? "Paid" : o.payment_status === "refunded" ? "Refunded" : o.payment_status === "partially_refunded" ? "Partly refunded" : "Nothing to pay");
 
 export function Orders({ role, find = "", courier }: { role: Role; find?: string; courier: boolean }) {
   const [asked, setAsked] = useState(find), [q, setQ] = useState(find), [labels, setLabels] = useState<Order[]>();
@@ -64,6 +66,7 @@ function One({ o, run, busy, role, label, courier }: { courier: boolean; o: Orde
       <div><ul>{o.store_order_items.map((i) => <li key={i.id}>{i.quantity} × {i.name}{i.variant_title && `, ${i.variant_title}`}{i.status === "cancelled" && <span className="muted"> cancelled</span>}</li>)}</ul><p>Total {money(o.total_paise)}</p>{o.customer_note && <p className="muted">Customer’s note: {o.customer_note}</p>}<Messages list={o.outgoing_messages} /><Notes o={o} run={run} busy={busy} /></div>
       <address>{o.customer_name}<br />{o.address?.split("\n").map((l) => <span key={l}>{l}<br /></span>)}<a href={`tel:+91${o.phone}`}>{o.phone}</a>{o.email && <><br />{o.email}</>}</address>
       <div className="adm-do">
+        {open(o) && <UpiCheck o={o} name={name} run={run} busy={busy} role={role} />}
         {toPack.length > 0 && <button type="button" className="btn" disabled={busy} onClick={() => run(async () => { for (const i of toPack) await call("advance_order_item", { p_item: i.id, p_status: "packed" }); return `${name} is packed. Add the courier next.`; })}>Mark as packed</button>}
         {toSend.length > 0 && !toPack.length && courier && <Book o={o} items={toSend} run={run} busy={busy} />}
         {toSend.length > 0 && !toPack.length && <form onSubmit={(e) => { const v = values(e); void run(async () => { await call("create_shipment", { p_items: toSend.map((i) => i.id), p_courier: v.courier, p_tracking: v.tracking, p_url: v.url || null }); return `${name} is on its way.`; }); }}>
@@ -80,7 +83,7 @@ function One({ o, run, busy, role, label, courier }: { courier: boolean; o: Orde
         {ships && !unpaid(o) && ["new", "confirmed", "processing", "packed"].includes(o.status) && <button type="button" className="textbtn" aria-label={`Address label for order ${o.order_number}`} onClick={label}>Address label</button>}
         {o.invoices && <a className="textbtn" href={`${link.replace("?", "/invoice?")}`} target="_blank" rel="noopener noreferrer" aria-label={`Invoice for order ${o.order_number}`}>Invoice</a>}
         <a className="textbtn" href={`https://wa.me/91${o.phone}?text=${encodeURIComponent(news)}`} target="_blank" rel="noopener noreferrer" aria-label={`Message the customer of order ${o.order_number}`}>Message the customer</a>
-        {canCancel && <button type="button" className="textbtn" disabled={busy} aria-label={`Cancel order ${o.order_number}`} onClick={() => { if (confirm(`Cancel order ${o.order_number}? The pieces go back into stock.`)) void run(async () => {
+        {canCancel && !checking(o) && <button type="button" className="textbtn" disabled={busy} aria-label={`Cancel order ${o.order_number}`} onClick={() => { if (confirm(`Cancel order ${o.order_number}? The pieces go back into stock.`)) void run(async () => {
           // An unpaid order is let go in one step. Otherwise one by one, so the delivery charge is refunded with the last.
           for (const i of ["pending", "failed"].includes(o.payment_status) ? live.slice(0, 1) : live) await call("cancel_order_item", { p_item: i.id, p_reason: "Cancelled by the shop" });
           await refreshShop(); return `${name} is cancelled.${o.payment_status === "paid" ? " Send the refund next." : ""}`;
@@ -90,12 +93,22 @@ function One({ o, run, busy, role, label, courier }: { courier: boolean; o: Orde
   );
 }
 
-const toldWords: Record<string, string> = { placed: "order received", sent: "on its way", delivered: "delivered", cancelled: "cancelled", refunded: "refund sent", return_approved: "return accepted", return_declined: "return declined", unpaid: "payment reminder" };
+const toldWords: Record<string, string> = { placed: "order received", sent: "on its way", delivered: "delivered", cancelled: "cancelled", refunded: "refund sent", return_approved: "return accepted", return_declined: "return declined", unpaid: "payment reminder", upi_missing: "payment not found" };
 /** What the shop has told the customer by itself, so staff know when to write. */
 function Messages({ list }: { list: Told[] }) {
   const mine = list.filter((m) => toldWords[m.kind]), sent = mine.filter((m) => m.status === "sent"), failed = mine.filter((m) => m.status === "failed");
   const say = (l: Told[]) => l.map((m) => `${toldWords[m.kind]} (${m.channel === "email" ? "email" : "WhatsApp"})`).join(", ");
   return <>{sent.length > 0 && <p className="muted">Customer told: {say(sent)}</p>}{failed.length > 0 && <p className="error">Not delivered to the customer: {say(failed)}. {failed[0].error}</p>}</>;
+}
+/** Staff compare the number with their own bank or UPI app. Nothing else tells the shop that the money is there. */
+function UpiCheck({ o, name, run, busy, role }: { o: Order; name: string; run: (job: () => Promise<string>) => Promise<void>; busy: boolean; role: Role }) {
+  const found = (ref: string | null) => run(async () => { const { data, error } = await db.rpc("confirm_upi", { p_order: o.id, p_ref: ref }); if (error) throw error; await refreshShop(); return data ? `${name} is paid. Pack it next.` : `${name} is paid, but the pieces have sold out. Send the refund next.`; });
+  if (!can(role, "refunds")) return o.upi_ref ? <p className="muted">An owner or manager checks the payment.</p> : null;
+  if (!o.upi_ref) return <details className="adm-notes"><summary>They paid by UPI</summary><form onSubmit={(e) => { e.preventDefault(); const ref = String(new FormData(e.currentTarget).get("ref")); if (confirm(`Is ${money(o.total_paise)} in your account?`)) void found(ref); }}><p className="muted">The customer did not enter the payment number. Take it from the payment in your own UPI or bank app.</p><label>12-digit payment number<input name="ref" inputMode="numeric" required pattern="[0-9 ]{12,16}" /></label><button className="btn btn-line" disabled={busy}>The money is here</button></form></details>;
+  return <div className="adm-return" role="group" aria-label={`UPI payment for order ${o.order_number}`}>
+    <p><strong>Look for {money(o.total_paise)}</strong><br />Payment number {o.upi_ref}</p><p className="muted">Open your own UPI or bank app and find it there. A picture from the customer is not proof.</p>
+    <button type="button" className="btn" disabled={busy} onClick={() => { if (confirm(`Is ${money(o.total_paise)} in your account, with the number ${o.upi_ref}?`)) void found(null); }}>The money is here</button>
+    <button type="button" className="textbtn" disabled={busy} onClick={() => { if (confirm(`Cancel order ${o.order_number} because the payment is not there?`)) void run(async () => { await call("refuse_upi", { p_order: o.id }); await refreshShop(); return `${name} is cancelled. The customer can enter the number again.`; }); }}>I cannot find it</button></div>;
 }
 /** Books the parcel with Shiprocket. */
 function Book({ o, items, run, busy }: { o: Order; items: Item[]; run: (job: () => Promise<string>) => Promise<void>; busy: boolean }) {

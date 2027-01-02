@@ -23,6 +23,7 @@ export default async function Privacy() {
         <ul>
           <li>The courier gets your name, address and mobile number.</li>
           {s.online && <li>Razorpay takes the payment. Your card and UPI details go only to them, never to us.</li>}
+          {s.upi && <li>When you pay by UPI QR code, your UPI app and the banks handle the payment. We see the name, the UPI ID and the number of the payment.</li>}
           {s.email && <li>Resend sends our emails about your order.</li>}
           <li>WhatsApp carries the messages you exchange with us there.{s.whatsapp && " We send order news there only if you tick the box at checkout."}</li>
           <li>Vercel runs this website and Supabase its database. Both work mainly from computers in Ireland.</li>
