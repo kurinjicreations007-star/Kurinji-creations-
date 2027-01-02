@@ -13,8 +13,8 @@ export function TabBar() {
     <nav className="bar" aria-label="Quick links">
       <Link href="/shop" aria-current={here("/shop")}><Shop />Shop</Link>
       <button type="button" onClick={openSearch}><Search />Search</button>
-      <Link href="/saved" aria-current={here("/saved")} aria-label={`Saved pieces, ${savedPieces.length}`}><Heart />Saved{savedPieces.length > 0 && <span className="count">{savedPieces.length}</span>}</Link>
-      <Link href="/bag" aria-current={here("/bag")} aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />Bag{count > 0 && <span className="count">{count}</span>}</Link>
+      <Link href="/saved" aria-current={here("/saved")} aria-label={`Saved pieces, ${savedPieces.length}`}><Heart />Saved{savedPieces.length > 0 && <span key={savedPieces.length} className="count">{savedPieces.length}</span>}</Link>
+      <Link href="/bag" aria-current={here("/bag")} aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />Bag{count > 0 && <span key={count} className="count">{count}</span>}</Link>
     </nav>
   );
 }

@@ -46,8 +46,8 @@ export function Header() {
         <div className="head-tools">
           <SearchBox />
           <Link href="/account" aria-current={here("/account")} aria-label="Your account"><Person /></Link>
-          <Link className="on-wide" href="/saved" aria-current={here("/saved")} aria-label={`Saved pieces, ${savedPieces.length}`}><Heart />{savedPieces.length > 0 && <span className="count">{savedPieces.length}</span>}</Link>
-          <Link className="on-wide" href="/bag" aria-current={here("/bag")} aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />{count > 0 && <span className="count">{count}</span>}</Link>
+          <Link className="on-wide" href="/saved" aria-current={here("/saved")} aria-label={`Saved pieces, ${savedPieces.length}`}><Heart />{savedPieces.length > 0 && <span key={savedPieces.length} className="count">{savedPieces.length}</span>}</Link>
+          <Link className="on-wide" href="/bag" aria-current={here("/bag")} aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />{count > 0 && <span key={count} className="count">{count}</span>}</Link>
         </div>
       </div>
     </header>

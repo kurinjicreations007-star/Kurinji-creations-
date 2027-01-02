@@ -56,7 +56,7 @@ export function BuyBox({ piece, email, done }: { piece: Piece; email: boolean; d
         {(chosen || !variants.length) && stock <= piece.low && <p className="few">Only {stock} left</p>}
         <div className="buy-row" ref={row}><Qty value={qty} onChange={setQty} max={stock} name={name} /><button className="btn" type="submit">Add to bag</button><SaveButton slug={slug} name={name} /></div>
         <p id={say} role="status" className="error">{msg && missing && `Choose a ${what} first.`}</p>
-        {away && <div className="buy-bar"><p className="price">{!chosen && pricesVary(piece) && "From "}{rupees(price)}</p><button className="btn" type="submit" aria-label={`${act}, ${name}`}>{act}</button><Link className="tool" href="/bag" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />{count > 0 && <span className="count">{count}</span>}</Link></div>}
+        {away && <div className="buy-bar"><p className="price">{!chosen && pricesVary(piece) && "From "}{rupees(price)}</p><button className="btn" type="submit" aria-label={`${act}, ${name}`}>{act}</button><Link className="tool" href="/bag" aria-label={`Bag, ${count} ${count === 1 ? "piece" : "pieces"}`}><Bag />{count > 0 && <span key={count} className="count">{count}</span>}</Link></div>}
       </>}
     </form>
     {email && (!piece.stock ? <BackInStock product={piece.id} gone={gone} /> : gone.length > 0 && <details className="back-more"><summary>Is your choice sold out?</summary><BackInStock product={piece.id} gone={gone} /></details>)}</div>

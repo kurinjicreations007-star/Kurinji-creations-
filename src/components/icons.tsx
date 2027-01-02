@@ -6,5 +6,6 @@ export const Search = () => <svg {...base}><circle cx="10.800" cy="10.800" r="6.
 export const Shop = () => <svg {...base}><path d="M4.500 10v10h15V10" /><path d="M3 9.500 5 4h14l2 5.500a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Z" /></svg>;
 export const Lines = () => <svg {...base}><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
 export const Down = () => <svg {...base} width="16" height="16"><path d="m5 9 7 7 7-7" /></svg>;
+export const Tick = () => <svg {...base} className="tick"><path pathLength="1" d="m5 12.500 4.700 4.700L19.500 7.500" /></svg>;
 export const Close = () => <svg {...base}><path d="M5.500 5.500l13 13M18.500 5.500l-13 13" /></svg>;
 export const Star = () => <svg {...base} width="16" height="16" fill="currentColor"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6-4.400-4.200 6-.800L12 3.500Z" /></svg>;

@@ -7,7 +7,7 @@ import { goesWith } from "@/lib/filter";
 import { addToBag, setQty, useStore } from "@/lib/store";
 import { track } from "@/lib/track";
 import { countVisit } from "@/lib/visits";
-import { Close } from "./icons";
+import { Close, Tick } from "./icons";
 import { usePieces } from "./pieces-provider";
 import { Price } from "./price";
 import { Qty } from "./qty";
@@ -24,7 +24,7 @@ export function BagDrawer() {
   return (
     <dialog ref={box} className="drawer" aria-labelledby="drawer-h" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="drawer-in">
-        <div className="drawer-head"><h2 id="drawer-h">{lines.length ? "Added to bag" : "Your bag is empty"}</h2><button type="button" className="tool" aria-label="Close bag" onClick={close}><Close /></button></div>
+        <div className="drawer-head"><h2 id="drawer-h">{lines.length ? <><Tick />Added to bag</> : "Your bag is empty"}</h2><button type="button" className="tool" aria-label="Close bag" onClick={close}><Close /></button></div>
         <ul className="lines">{lines.map((l) => (
           <li key={l.slug + l.option}>
             <span className="line-pic"><Image src={l.piece.images[0].src} alt="" fill sizes="5rem" /></span>

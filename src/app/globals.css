@@ -315,9 +315,8 @@ input[readonly] { opacity: .7; }
 .drawer-foot { margin-top: auto; } .drawer .lines li { grid-template-columns: 5rem 1fr; } .drawer .line-tools { gap: .4rem 1.2rem; }
 .drawer-more { padding-block: 1.4rem .4rem; } .drawer-more h3 { margin-bottom: .8rem; } .drawer-more ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; } .drawer-more a { display: grid; gap: .3rem; font-size: .9rem; line-height: 1.35; text-decoration: none; } .drawer-more a:hover span { text-decoration: underline; } .drawer-more .hit-pic { aspect-ratio: 1; } .drawer-more .price { font-size: .9rem; }
 .drawer-foot { position: sticky; bottom: 0; display: grid; gap: .8rem; padding-block: 1.2rem .4rem; background: var(--velvet); } .drawer-foot .textbtn { justify-self: center; }
-@media (prefers-reduced-motion: no-preference) { .drawer[open] { animation: drawer .28s cubic-bezier(.2, .8, .2, 1); } .sheet[open] { animation: sheet .24s cubic-bezier(.2, .8, .2, 1); } }
+@media (prefers-reduced-motion: no-preference) { .sheet[open] { animation: sheet .24s cubic-bezier(.2, .8, .2, 1); } }
 @keyframes sheet { from { transform: translateY(40%); opacity: 0; } }
-@keyframes drawer { from { transform: translateX(100%); } }
 .sheet { position: fixed; inset: auto 0 0; width: min(32rem, 100vw); max-width: none; max-height: 88dvh; margin: 0 auto; overflow-y: auto; background: var(--velvet); border-radius: 1.6rem 1.6rem 0 0; } .sheet-in { padding: 1.2rem var(--gutter) 1rem; } .sheet-head { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 1rem; align-items: start; } .sheet-head h2 { font-size: 1.4rem; margin-bottom: .2rem; } .sheet .hit-pic { aspect-ratio: 1; } .sheet .price-big { font-size: 1.3rem; margin-top: 1rem; color: var(--stone); }
 @media (min-width: 60rem) { .sheet { inset: 0; margin: auto; height: fit-content; } }
 .line-tools { flex-wrap: wrap; column-gap: 1.4rem; row-gap: 0; } .later h3 a { text-decoration: none; }
@@ -410,3 +409,46 @@ a, button, label, select { touch-action: manipulation; -webkit-tap-highlight-col
   .sheet-in { padding-bottom: calc(1rem + var(--foot)); }
 }
 @media (min-width: 60rem) { .pay-total { display: none; } .filter-head, .filter-foot, .filter-shade { display: none; } }
+
+/* Movement: silver catches the light, photos settle, and every tap gets an answer. All of it is off for people who ask their device for less motion. */
+.drawer-head .tick { display: inline-block; width: 1.5rem; height: 1.5rem; margin-right: .5rem; vertical-align: -.15em; color: var(--lapis); stroke-width: 2.4; }
+@media (prefers-reduced-motion: no-preference) {
+  :root { --glide: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 2.1, .5, 1); --gleam: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .95) 50%, transparent 65%); }
+
+  /* One gleam over the name in the logo when the shop opens, and one over a silver button that is new on the screen or touched. */
+  .brand { position: relative; }
+  .brand::after { content: ""; position: absolute; right: 0; top: 50%; translate: 0 -50%; height: calc(var(--word, var(--h) * .93)); aspect-ratio: 555 / 200; background: var(--gleam) 130% 0 / 250% 100% no-repeat; mask: url("/brand/wordmark.webp") center / 100% 100%; animation: gleam 1.3s .5s ease-in-out both; pointer-events: none; }
+  .btn:not(.btn-line), .quick { overflow: hidden; } .btn:not(.btn-line) { position: relative; isolation: isolate; }
+  :is(.btn:not(.btn-line), .quick)::after { content: ""; position: absolute; z-index: -1; /* behind the words */ inset: 0; background: var(--gleam) 130% 0 / 250% 100% no-repeat; pointer-events: none; }
+  .buy-bar .btn::after, .pay .btn::after, .drawer[open] .drawer-foot .btn::after { animation: gleam 1s .6s ease-in-out both; }
+  :is(.btn, .quick):not(:disabled):active { scale: .97; } .btn, .quick { transition: background-position .3s, scale .25s var(--glide); }
+  @media (hover: hover) { :is(.btn:not(.btn-line), .quick):hover::after { animation: gleam .8s ease-in-out both; } }
+
+  /* The list rises in, and each photo settles as it comes up the screen. */
+  .card { animation: rise .5s var(--glide) backwards; } .card:nth-child(2) { animation-delay: .06s; } .card:nth-child(3) { animation-delay: .12s; } .card:nth-child(4) { animation-delay: .18s; }
+  @supports (animation-timeline: view()) { .card-pic img { animation: settle linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; } .strand { animation: unroll linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; } }
+  .gallery-main img:not(.gallery-back) { animation: settle .9s var(--glide); }
+  .kinds span { transition: scale .25s var(--glide); } .kinds a:active span { scale: .92; }
+
+  /* Answers to a tap */
+  .save svg { transition: scale .4s var(--spring), fill .2s; } .save:active svg { scale: .7; }
+  .count { animation: pop .4s var(--spring); }
+  .tick path { stroke-dasharray: 1; animation: draw .45s .22s ease-out backwards; }
+
+  /* Panels slide in, and the bag slides out again. */
+  .drawer { transform: translateX(100%); transition: transform .3s var(--glide), overlay .3s allow-discrete, display .3s allow-discrete; } .drawer[open] { transform: none; } @starting-style { .drawer[open] { transform: translateX(100%); } }
+  .drawer::backdrop { opacity: 0; transition: opacity .3s, overlay .3s allow-discrete, display .3s allow-discrete; } .drawer[open]::backdrop { opacity: 1; } @starting-style { .drawer[open]::backdrop { opacity: 0; } }
+  :is(.sheet, .search, .zoom)[open]::backdrop { animation: appear .25s; } .search[open] { animation: lower .28s var(--glide); } .zoom[open] { animation: appear .2s; }
+  .menu:not([hidden]) { animation: lower .25s var(--glide); transform-origin: top; }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 59.99rem) { .filters.open { animation: sheet .28s cubic-bezier(.2, .8, .2, 1); } .filter-shade { animation: appear .25s; } .buy-bar { animation: lift .28s cubic-bezier(.2, .8, .2, 1); } }
+@media (min-width: 60rem) { .brand { --word: 3.1rem; } }
+@keyframes gleam { to { background-position: -30% 0; } }
+@keyframes rise { from { opacity: .3; transform: translateY(1.2rem); } }
+@keyframes settle { from { transform: scale(1.1); } }
+@keyframes unroll { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes pop { from { scale: .4; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes lower { from { opacity: 0; transform: translateY(-1.5rem); } }
+@keyframes lift { from { transform: translateY(100%); } }
+@keyframes appear { from { opacity: 0; } }

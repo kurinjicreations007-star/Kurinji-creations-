@@ -61,6 +61,14 @@ test("on a phone the filters are a sheet, and the bag and checkout keep their bu
   const app = await (await page.request.get("/manifest.webmanifest")).json(); expect(app.start_url).toBe("/shop"); for (const i of app.icons) expect((await page.request.get(i.src)).ok()).toBe(true);
 });
 
+test("with movement on, the shop works the same and settles", async ({ browser }) => {
+  const page = await (await browser.newContext({ baseURL: "http://localhost:3000", viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" })).newPage(); await page.goto("/shop"); await page.waitForTimeout(2200);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
+  const heart = page.getByRole("button", { name: "Save Lotus pendant" }); await heart.click(); await expect(heart).toHaveAttribute("aria-pressed", "true"); await expect(page).toHaveURL(/\/shop$/);
+  await page.getByRole("button", { name: "Add to bag, Lotus pendant" }).click(); const bag = page.getByRole("dialog", { name: "Added to bag" }); await expect(bag).toBeInViewport({ ratio: .99 }); await bag.getByRole("button", { name: "Close bag" }).click(); await expect(page.locator(".drawer")).toBeHidden(); await expect(page.getByRole("link", { name: "Bag, 1 piece" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); await page.context().close();
+});
+
 test("shop filters, sorts and saves", async ({ page }) => {
   await page.goto("/shop"); await page.getByRole("navigation", { name: "Type of piece" }).getByRole("link", { name: "Rings", exact: true }).click();
   await expect(page.locator(".card")).toHaveCount(3);
