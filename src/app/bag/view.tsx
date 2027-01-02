@@ -42,9 +42,8 @@ export function BagView({ selling }: { selling: Selling }) {
         </li>
       ))}</ul>
       <aside className="sum" aria-label="Order total">
-        <p className="sum-row"><span>Total for pieces</span><strong>{rupees(total)}</strong></p>
+        <div className="pay"><p className="sum-row"><span>Total for pieces</span><strong>{rupees(total)}</strong></p><Link className="btn" href="/checkout">Check out</Link></div>
         <p className="muted">{!online ? "We confirm the delivery charge before you pay." : selling.zones && !(selling.freeAbove !== null && short <= 0) ? `${deliveryWords(selling)} You see it before you order.` : !selling.delivery ? "Delivery is free." : selling.freeAbove !== null && short <= 0 ? "Your delivery is free." : `Delivery is ${rupees(selling.delivery)}.${short > 0 ? ` Add ${rupees(short)} more for free delivery.` : ""}`}</p>
-        <Link className="btn" href="/checkout">Check out</Link>
       </aside>
     </div>{below}</>
   );

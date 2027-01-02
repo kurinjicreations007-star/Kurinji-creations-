@@ -13,7 +13,7 @@ const enter = async (page: Page, tab?: string, who = "owner") => { await page.go
 const said = (page: Page) => page.locator(".adm-msg");
 const sound = async (page: Page) => {
   // The fixed bars cover a different part of the page at each height, so a button half behind one would measure as too small. They are checked in place instead.
-  const still = await page.addStyleTag({ content: ".head, .bar, .buy-bar { position: static !important; }" });
+  const still = await page.addStyleTag({ content: ".head, .bar, .buy-bar, .pay, .shop-bar { position: static !important; }" });
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
   await still.evaluate((e) => (e as Element).remove());
   for (const width of [320, 390, 768, 1024, 1440]) { await page.setViewportSize({ width, height: 850 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0); } await page.setViewportSize({ width: 390, height: 844 });

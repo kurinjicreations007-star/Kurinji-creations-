@@ -121,9 +121,8 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
       <aside className="sum" aria-label="Your order">
         <ul>{lines.map((l) => <li key={l.slug + l.option} className="sum-row"><span>{l.qty} × {l.piece.name}{l.choice && `, ${l.choice}`}</span><span>{rupees(l.qty * l.price)}</span></li>)}</ul>
         {!online ? <>
-          <p className="sum-row sum-total"><span>Total for pieces</span><strong>{rupees(total)}</strong></p>
+          <div className="pay"><p className="sum-row sum-total"><span>Total for pieces</span><strong>{rupees(total)}</strong></p><button className="btn" type="submit">Write my order in WhatsApp</button></div>
           <p className="muted">Your address goes to us in the WhatsApp message. This site does not store it. We reply with the delivery charge and how to pay.</p>
-          <button className="btn" type="submit">Write my order in WhatsApp</button>
           {chat && <button type="button" className="textbtn" onClick={() => setChat(false)}>Order here instead</button>}
         </> : <>
           <div className="field"><label htmlFor="coupon">Coupon code</label>
@@ -139,9 +138,12 @@ export function CheckoutForm({ selling }: { selling: Selling }) {
             <p className="sum-row sum-total"><span>To pay</span><strong>{money(quote.total_paise)}</strong></p>
             <p className="muted">Inclusive of all taxes. {arrives(quote.delivery.min_date, quote.delivery.max_date)}</p>
           </>}</div>
-          {problems.map((p) => <p key={p.message} className="error" role="alert">{p.message} {p.code !== "pincode" && <Link href="/bag">Change your bag</Link>}</p>)}
-          {problem && <p className="error" role="alert">{problem.replace(/^Prices: /, "")} {problem.startsWith("Prices: ") && <button type="button" className="textbtn" onClick={() => setAgain(again + 1)}>Try again</button>}</p>}
-          <button className="btn" type="submit" disabled={!!busy || !fresh || !payable || problems.length > 0}>{busy || (!quote ? "Working out your total…" : method === "cod" ? "Place order" : `Pay ${money(quote.total_paise)}`)}</button>
+          <div className="pay">
+            {problems.map((p) => <p key={p.message} className="error" role="alert">{p.message} {p.code !== "pincode" && <Link href="/bag">Change your bag</Link>}</p>)}
+            {problem && <p className="error" role="alert">{problem.replace(/^Prices: /, "")} {problem.startsWith("Prices: ") && <button type="button" className="textbtn" onClick={() => setAgain(again + 1)}>Try again</button>}</p>}
+            {method === "cod" && quote && <p className="pay-total" data-total={money(quote.total_paise)} aria-hidden="true" />}
+            <button className="btn" type="submit" disabled={!!busy || !fresh || !payable || problems.length > 0}>{busy || (!quote ? "Working out your total…" : method === "cod" ? "Place order" : `Pay ${money(quote.total_paise)}`)}</button>
+          </div>
           <p className="muted">We use your details to deliver this order{selling.email && " and to write to you about it"}. See our <Link href="/privacy">privacy page</Link>, <Link href="/terms">terms</Link> and <Link href="/returns">returns</Link>.</p>
           <button type="button" className="textbtn" onClick={() => setChat(true)}>Order on WhatsApp instead</button>
         </>}

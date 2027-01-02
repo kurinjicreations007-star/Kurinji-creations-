@@ -41,7 +41,7 @@ test("a customer can order a ring on WhatsApp", async ({ page }) => {
 
 test("same ring in two sizes stays as two lines, and removing works", async ({ page }) => {
   await addRing(page, "14"); await addRing(page, "16"); await addRing(page, "16"); await page.goto("/bag");
-  await expect(page.locator("#main .lines li")).toHaveCount(2); await expect(page.getByRole("link", { name: "Bag, 3 pieces" })).toBeVisible();
+  await expect(page.locator("#main .lines li")).toHaveCount(2); await expect(page.locator("#main .lines output")).toHaveText(["1", "2"]);
   await page.getByRole("button", { name: /^Remove/ }).first().click(); await expect(page.locator("#main .lines li")).toHaveCount(1);
 });
 
@@ -52,6 +52,15 @@ test("a changed or broken bag in the browser cannot change prices or crash the p
   await page.evaluate(() => localStorage.setItem("kurinji-v1", "{broken")); await page.reload(); await expect(page.getByText("Your bag is empty.")).toBeVisible();
 });
 
+test("on a phone the filters are a sheet, and the bag and checkout keep their button in view", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 }); await page.goto("/shop"); const opener = page.getByRole("button", { name: "Filter" }), sheet = page.getByRole("dialog", { name: "Filters" });
+  await opener.click(); await expect(sheet.getByRole("button", { name: "Close filters" })).toBeFocused(); await page.keyboard.press("Shift+Tab"); await expect(sheet.getByRole("button", { name: /^Show \d+ pieces$/ })).toBeFocused(); await page.keyboard.press("Tab"); await expect(sheet.getByRole("button", { name: "Close filters" })).toBeFocused();
+  await sheet.getByRole("checkbox", { name: /^Silver/ }).click(); await expect(sheet.getByRole("button", { name: "Clear all" })).toBeVisible(); await page.keyboard.press("Escape"); await expect(sheet).toHaveCount(0); await expect(page.getByRole("button", { name: "Filter (1)" })).toBeFocused(); await expect(page.getByRole("button", { name: "Remove Silver" })).toBeVisible();
+  await page.goto("/piece/lotus-pendant"); await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 }); await page.getByRole("button", { name: /^Add to bag/ }).last().click();
+  await page.goto("/bag"); await expect(page.getByRole("link", { name: "Check out" })).toBeInViewport({ ratio: 1 }); await page.getByRole("link", { name: "Check out" }).click(); await expect(page.locator(".pay button[type=submit]")).toBeInViewport({ ratio: 1 });
+  const app = await (await page.request.get("/manifest.webmanifest")).json(); expect(app.start_url).toBe("/shop"); for (const i of app.icons) expect((await page.request.get(i.src)).ok()).toBe(true);
+});
+
 test("shop filters, sorts and saves", async ({ page }) => {
   await page.goto("/shop"); await page.getByRole("navigation", { name: "Type of piece" }).getByRole("link", { name: "Rings", exact: true }).click();
   await expect(page.locator(".card")).toHaveCount(3);
@@ -60,7 +69,7 @@ test("shop filters, sorts and saves", async ({ page }) => {
   await page.getByRole("button", { name: "Filter" }).click(); await page.getByRole("checkbox", { name: /^Silver/ }).click(); await expect(page.locator(".card")).toHaveCount(1); await expect(page).toHaveURL(/colour=Silver/);
   await page.reload(); await expect(page.locator(".card h3")).toHaveText("Blue line band");
   await page.getByRole("button", { name: "Remove Silver" }).click(); await expect(page.locator(".card")).toHaveCount(3);
-  await page.getByRole("button", { name: "Filter" }).click(); await page.getByLabel("Lowest price").fill("1,500"); await page.getByRole("button", { name: "Set price" }).click(); await expect(page.locator(".card")).toHaveCount(2);
+  await page.getByRole("button", { name: "Filter" }).click(); await page.getByLabel("Lowest price").fill("1,500"); await page.getByRole("button", { name: "Set price" }).click(); await expect(page.locator(".card")).toHaveCount(2); const show = page.getByRole("button", { name: "Show 2 pieces" }); if (await show.isVisible()) await show.click();
   await page.getByRole("button", { name: "Clear filters" }).click(); await expect(page.locator(".card")).toHaveCount(3);
   await page.getByRole("button", { name: "Save Twin strand ring" }).click(); await page.goto("/saved"); await expect(page.locator(".card")).toHaveCount(1);
 });

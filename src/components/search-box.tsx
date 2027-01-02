@@ -28,7 +28,7 @@ export function SearchBox() {
       <dialog ref={box} className="search" aria-label="Search the shop" onClick={(e) => { if (e.target === box.current) close(); }}>
         <div className="wrap search-in">
           <form role="search" action="/shop" onSubmit={submit}>
-            <input name="q" type="search" aria-label="Search for a piece" placeholder="Try lotus, jhumka or blue ring" maxLength={80} autoComplete="off" enterKeyHint="search" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }} />
+            <input name="q" type="search" aria-label="Search for a piece" placeholder="Lotus, jhumka, ring" maxLength={80} autoComplete="off" enterKeyHint="search" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }} />
             <button className="btn">Search</button>
             <button type="button" className="tool" aria-label="Close search" onClick={close}><Close /></button>
           </form>

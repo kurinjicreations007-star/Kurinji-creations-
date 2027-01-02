@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   description,
   openGraph: { siteName: shop.name, type: "website", locale: "en_IN", description },
 };
-export const viewport: Viewport = { themeColor: "#010511", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#010511", colorScheme: "dark", viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const [pieces, announcement, tracking] = await Promise.all([getPieces(), getAnnouncement(), getTracking()]);
