@@ -32,7 +32,7 @@ export default async function Shop(props: Props) {
       </nav>
       <Controls filters={f} facets={facets} total={items.length}>
         <h2 className="sr">Pieces</h2>
-        {shown.length ? <div className="grid">{shown.map((p, i) => <PieceCard key={p.slug} piece={p} eager={i < 4} sizes="(min-width: 60rem) 26vw, 46vw" />)}</div>
+        {shown.length ? <div className="grid">{shown.map((p, i) => <PieceCard key={p.slug} piece={p} grows eager={i < 4} sizes="(min-width: 60rem) 26vw, 46vw" />)}</div>
           : <p className="lead">Nothing matches. Remove a filter, look at <Link href="/shop">all pieces</Link>, or <Link href="/made-to-order">ask us to make it</Link>.</p>}
         {items.length > shown.length && <p className="more"><Link className="btn btn-line" scroll={false} href={toAddress({ ...f, page: f.page + 1 })}>Show more pieces</Link></p>}
         <SampleNote show={shown.some((p) => p.sample)} />

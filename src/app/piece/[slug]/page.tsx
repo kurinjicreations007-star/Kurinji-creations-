@@ -51,7 +51,7 @@ export default async function PiecePage({ params }: Props) {
       {!piece.sample && <><JsonLd data={facts(piece, reviews, selling)} /><JsonLd data={{ "@type": "BreadcrumbList", itemListElement: [["Shop", "/shop"], [piece.type.name, `/shop?type=${piece.type.slug}`], [piece.name, `/piece/${piece.slug}`]].map(([name, to], i) => ({ "@type": "ListItem", position: i + 1, name, item: shop.url + to })) }} /></>}
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/shop">Shop</Link><span aria-hidden="true">/</span><Link href={`/shop?type=${piece.type.slug}`}>{piece.type.name}</Link></nav>
       <div className="piece">
-        <Gallery images={piece.images} />
+        <Gallery images={piece.images} name={`pic-${piece.slug}`} />
         <div className="piece-info">
           <h1>{piece.name}</h1>
           {piece.rating && <a className="rating-link" href="#reviews"><Rating value={piece.rating} count={piece.ratings} /></a>}

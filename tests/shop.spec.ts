@@ -66,6 +66,11 @@ test("with movement on, the shop works the same and settles", async ({ browser }
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
   const heart = page.getByRole("button", { name: "Save Lotus pendant" }); await heart.click(); await expect(heart).toHaveAttribute("aria-pressed", "true"); await expect(page).toHaveURL(/\/shop$/);
   await page.getByRole("button", { name: "Add to bag, Lotus pendant" }).click(); const bag = page.getByRole("dialog", { name: "Added to bag" }); await expect(bag).toBeInViewport({ ratio: .99 }); await bag.getByRole("button", { name: "Close bag" }).click(); await expect(page.locator(".drawer")).toBeHidden(); await expect(page.getByRole("link", { name: "Bag, 1 piece" })).toBeVisible();
+  // The photo of a piece grows into the one on its page, and the way back works too.
+  const faults: string[] = []; page.on("pageerror", (e) => faults.push(e.message)); page.on("console", (m) => { if (m.type() === "error") faults.push(m.text()); });
+  await page.evaluate(() => { const w = window as unknown as { moved: string[] }, start = document.startViewTransition.bind(document); w.moved = []; document.startViewTransition = ((x: never) => { const v = start(x); void v.ready.then(() => w.moved.push(...document.getAnimations().map((a) => (a.effect as KeyframeEffect).pseudoElement ?? "")), () => undefined); return v; }) as typeof document.startViewTransition; });
+  await page.getByRole("link", { name: "Lotus pendant", exact: true }).click(); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lotus pendant"); await expect.poll(() => page.evaluate(() => (window as unknown as { moved: string[] }).moved.includes("::view-transition-group(pic-lotus-pendant)"))).toBe(true);
+  await page.goBack(); await expect(page.getByRole("heading", { level: 1 })).toHaveText("All pieces"); await page.getByRole("link", { name: "Lotus studs", exact: true }).click(); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lotus studs"); expect(faults).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); await page.context().close();
 });
 

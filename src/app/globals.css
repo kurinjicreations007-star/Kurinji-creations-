@@ -452,3 +452,21 @@ a, button, label, select { touch-action: manipulation; -webkit-tap-highlight-col
 @keyframes lower { from { opacity: 0; transform: translateY(-1.5rem); } }
 @keyframes lift { from { transform: translateY(100%); } }
 @keyframes appear { from { opacity: 0; } }
+
+/* Between pages: the photo of a piece grows from the list into its page, while the header and the bar stay where they are. */
+::view-transition { pointer-events: none; }
+.head { view-transition-name: head; } @media (max-width: 59.99rem) { .bar, .buy-bar, .pay { view-transition-name: bar; /* only one of them is ever on the screen */ } }
+::view-transition-group(head), ::view-transition-group(bar) { z-index: 5; }
+::view-transition-group(.grow) { animation-duration: .42s; animation-timing-function: cubic-bezier(.3, .7, .1, 1); overflow: clip; border-radius: 1rem; }
+::view-transition-old(.grow), ::view-transition-new(.grow) { width: 100%; height: 100%; object-fit: cover; }
+::view-transition-old(.page) { animation: appear .14s ease-in reverse both; }
+::view-transition-new(.page) { animation: page .34s .08s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes page { from { opacity: 0; transform: translateY(1rem); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (prefers-reduced-motion: no-preference) {
+  a, .textbtn, .tool, .save, .bar > * { transition: color .2s, text-decoration-color .2s, opacity .2s; }
+  input, select, textarea, .opts span, .sizes span { transition: border-color .2s, background-color .2s, box-shadow .2s, color .2s; }
+  .thumbs button { transition: opacity .25s, box-shadow .25s; }
+  .lines li, .on li { transition: opacity .3s, translate .3s cubic-bezier(.2, .8, .2, 1); } @starting-style { .lines li, .on li { opacity: 0; translate: 0 .6rem; } }
+  details { interpolate-size: allow-keywords; } details::details-content { height: 0; overflow: clip; transition: height .3s cubic-bezier(.2, .8, .2, 1), content-visibility .3s allow-discrete; } details[open]::details-content { height: auto; }
+}
