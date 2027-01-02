@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Piece } from "@/data/shop";
 import { putInBag } from "./bag-drawer";
 import { BuyBox } from "./buy-box";
-import { Close } from "./icons";
+import { Bag, Close } from "./icons";
 import { usePieces } from "./pieces-provider";
 
 const event = "kurinji-choose";
@@ -15,7 +15,7 @@ const event = "kurinji-choose";
 export function QuickAdd({ slug, name }: { slug: string; name: string }) {
   const pieces = usePieces();
   const add = () => { const p = pieces.find((x) => x.slug === slug); if (!p) return; if (p.variants.length > 1) window.dispatchEvent(new CustomEvent(event, { detail: slug })); else putInBag(p, p.variants[0], 1); };
-  return <button type="button" className="btn btn-line quick" aria-label={`Add to bag, ${name}`} onClick={add}>Add to bag</button>;
+  return <button type="button" className="quick" aria-label={`Add to bag, ${name}`} onClick={add}><Bag />Add to bag</button>;
 }
 
 /** Asks for the colour and size. It is on every page once. */
