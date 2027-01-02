@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import "@fontsource/marcellus/latin-400.css";
-import "@fontsource-variable/montserrat/wght.css";
+import "@fontsource-variable/playfair-display/wght.css";
+import "@fontsource/lato/latin-400.css";
+import "@fontsource/lato/latin-700.css";
 import "./fonts/rupee.css";
 import "./globals.css";
 import { AccountSync } from "@/components/account-sync";
